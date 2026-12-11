@@ -55,8 +55,20 @@
           </div>
         </div>
       </div>
-      <button id="btn-help-toggle" class="icon-pill" title="操作说明">操作指南</button>
+      <div class="pill-row">
+        <button id="btn-map-toggle" class="icon-pill" title="快捷键 M">村落地图</button>
+        <button id="btn-help-toggle" class="icon-pill" title="操作说明">操作指南</button>
+      </div>
     </aside>
+
+    <!-- Interactive 2D Hemu Village Map Radar (M) -->
+    <section id="minimap-card" class="minimap-card hidden" aria-label="禾木村落地图">
+      <div class="info-card-header">
+        <span class="info-tag">禾木村地图 · 点击传送</span>
+        <button id="btn-close-map" class="close-btn" aria-label="关闭地图">×</button>
+      </div>
+      <canvas id="minimap-canvas" class="minimap-canvas"></canvas>
+    </section>
 
     <!-- Crosshair (First-person subtle dot) -->
     <div id="crosshair" class="crosshair hidden"></div>

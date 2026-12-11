@@ -195,6 +195,11 @@ body {
   font-weight: 700;
 }
 
+.pill-row {
+  display: flex;
+  gap: 6px;
+}
+
 .icon-pill {
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
@@ -208,8 +213,36 @@ body {
   transition: background 0.18s ease;
 }
 
-.icon-pill:hover {
-  background: rgba(255, 255, 255, 0.18);
+.icon-pill:hover,
+.icon-pill.active {
+  background: var(--accent-warm);
+  color: #1a140d;
+  font-weight: 700;
+}
+
+.minimap-card {
+  position: fixed;
+  right: 16px;
+  bottom: 76px;
+  z-index: 26;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.minimap-canvas {
+  width: 210px;
+  height: 210px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: block;
 }
 
 /* Crosshair */

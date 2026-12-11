@@ -92,21 +92,28 @@ export function isInsideRiver(x: number, z: number): boolean {
   return Math.abs(x - riverCenterX(z)) < riverHalfWidth(z) * 0.88;
 }
 
-/** Distance to main village curved snow-road ribbon */
+/** Distance to map-based Hemu village road & alley network */
 export function getPathFactor(x: number, z: number): number {
-  // West bank road winding from south up past Hero Cabin 1 to Hemu Bridge & north
-  const westRoadX = -12 + Math.sin(z * 0.085) * 5.2;
-  const dWest = z > -24 && z < 44 ? Math.abs(x - westRoadX) : 99;
-  // Cross road across Hemu Bridge (z ≈ 8) connecting West bank to East bank
-  const dCross = x > -16 && x < 24 ? Math.abs(z - (8 + Math.sin(x * 0.12) * 1.1)) : 99;
-  // East bank path along cabins
-  const eastRoadX = 18 + Math.cos(z * 0.08) * 3.0;
-  const dEast = z > -16 && z < 34 ? Math.abs(x - eastRoadX) : 99;
-  // Path up to Haden Viewpoint
-  const dView = x < -14 && x > -30 && z < 2 && z > -22 ? Math.abs((x + 21) - (z + 10) * 0.65) : 99;
+  // 1. Hemu Old Village Main Street (禾木老村主街: north-south artery on West Bank)
+  const mainStreetX = -10.2 + Math.sin(z * 0.065) * 3.8;
+  const dMain = z > -24 && z < 42 ? Math.abs(x - mainStreetX) : 99;
 
-  const dMin = Math.min(dWest, dCross, dEast, dView);
-  return 1 - smoothstep(1.3, 2.35, dMin);
+  // 2. Old Village Cross-Alley (百年老屋横巷 linking horse paddock -> Hero Cabin 1 -> Bonfire -> Hemu Bridge)
+  const dCross = x > -22 && x < 28 ? Math.abs(z - (8.0 + Math.sin(x * 0.09) * 0.8)) : 99;
+
+  // 3. Bonfire Courtyard Spur (篝火广场环路)
+  const dBonfireLoop = Math.abs(Math.hypot(x + 5.5, z - 14.5) - 3.8);
+  const dBonfireSpur = x > -12 && x < -3 && z > 8 && z < 20 ? Math.min(dBonfireLoop, Math.abs(x + 6.5)) : 99;
+
+  // 4. East Bank Birch Forest Avenue (东岸白桦林步道 passing Hero Cabin 2 Tea House)
+  const eastRoadX = 20.5 + Math.cos(z * 0.07) * 2.4;
+  const dEast = z > -16 && z < 36 ? Math.abs(x - eastRoadX) : 99;
+
+  // 5. Haden Viewpoint Ascent Trail (哈登观景台登山步道)
+  const dView = x < -12 && x > -31 && z < 4 && z > -21 ? Math.abs((x + 20) - (z + 9) * 0.72) : 99;
+
+  const dMin = Math.min(dMain, dCross, dBonfireSpur, dEast, dView);
+  return 1 - smoothstep(1.35, 2.5, dMin);
 }
 
 interface TerrainSeasonPalette {

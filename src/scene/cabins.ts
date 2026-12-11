@@ -159,10 +159,17 @@ function addPitchedRoofWithSnow(
     snowSlab.receiveShadow = true;
     snowGroup.add(snowSlab);
 
-    // Cute rounded scalloped snow drips along lower eaves (signature charm from user's reference!)
+    // Cute rounded scalloped snow drips + translucent winter icicles along lower eaves
     const eaveX = side * (halfW + 0.04);
     const eaveY = wallTopY + 0.06;
     const blobCount = Math.max(6, Math.round(roofLenZ * 1.4));
+    const icicleMat = new THREE.MeshStandardMaterial({
+      color: '#dff4ff',
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.78,
+    });
     for (let i = 0; i < blobCount; i++) {
       const bz = -roofLenZ * 0.46 + (i / (blobCount - 1)) * (roofLenZ * 0.92);
       const r = 0.24 + ((i * 37) % 10) * 0.015;
@@ -171,6 +178,14 @@ function addPitchedRoofWithSnow(
       blob.position.set(eaveX, eaveY - (i % 2) * 0.06, bz);
       blob.castShadow = true;
       snowGroup.add(blob);
+
+      if (i % 2 === 0) {
+        const icLen = 0.28 + ((i * 19) % 7) * 0.045;
+        const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.035, icLen, 5), icicleMat);
+        icicle.rotation.x = Math.PI;
+        icicle.position.set(eaveX + side * 0.06, eaveY - 0.18 - icLen * 0.45, bz);
+        snowGroup.add(icicle);
+      }
     }
 
     parent.add(snowGroup);
@@ -444,26 +459,43 @@ function buildHeroCabin(
   foundation.receiveShadow = true;
   group.add(foundation);
 
-  const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.18, 0.16, D - 0.18), mats.floor);
+  const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(W - 0.14, 0.18, D - 0.14), mats.floor);
   interiorFloor.position.set(0, floorH - 0.04, 0);
   interiorFloor.receiveShadow = true;
   group.add(interiorFloor);
 
-  // 2. Interlocking Horizontal Log Walls with Real Door & Window Openings!
+  // Seamless interior wooden baseboards (踢脚线) sealing all 4 wall-floor seams cleanly
+  const bbH = 0.16;
+  const bbThick = 0.1;
+  const bbBack = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, bbH, bbThick), mats.logDark);
+  bbBack.position.set(0, floorH + bbH * 0.5, -D * 0.5 + 0.14);
+  group.add(bbBack);
+  for (const s of [-1, 1]) {
+    const bbSide = new THREE.Mesh(new THREE.BoxGeometry(bbThick, bbH, D - 0.2), mats.logDark);
+    bbSide.position.set(s * (W * 0.5 - 0.14), floorH + bbH * 0.5, 0);
+    group.add(bbSide);
+    const frontSpan = (W - doorW) * 0.5 - 0.16;
+    const bbFront = new THREE.Mesh(new THREE.BoxGeometry(frontSpan, bbH, bbThick), mats.logDark);
+    bbFront.position.set(s * (doorW * 0.5 + frontSpan * 0.5 + 0.04), floorH + bbH * 0.5, D * 0.5 - 0.14);
+    group.add(bbFront);
+  }
+
+  // 2. Interlocking Horizontal Log Walls with Clean Door & Window Openings!
   const logRows = Math.round(wallH / logStep);
   const winBottom = floorH + 0.88;
   const winTop = floorH + 2.04;
   const winW = 1.25;
   const winH = winTop - winBottom;
+  const winPad = 0.09; // Extra clearance so rounded log ends never poke inside blue jambs!
 
   for (let r = 0; r < logRows; r++) {
     const ly = floorH + logR + r * logStep;
     const inDoorBand = ly < floorH + doorH + 0.04;
-    const inWinBand = ly > winBottom + 0.04 && ly < winTop - 0.04;
+    const inWinBand = ly > winBottom - 0.04 && ly < winTop + 0.04;
 
     // Back wall (-Z): solid interlocking logs (or big rear river window on teahouse)
     if (mode === 'teahouse_empty' && inWinBand) {
-      const segW = (W - 1.8) * 0.5 + cornerProtrude;
+      const segW = (W - (1.8 + winPad * 2)) * 0.5 + cornerProtrude;
       addLogSegment(group, 'x', segW, -W * 0.5 - cornerProtrude + segW * 0.5, ly, -D * 0.5, logR, mats.log, mats.logEnd);
       addLogSegment(group, 'x', segW, W * 0.5 + cornerProtrude - segW * 0.5, ly, -D * 0.5, logR, mats.log, mats.logEnd);
     } else {
@@ -472,12 +504,11 @@ function buildHeroCabin(
 
     // Front wall (+Z): split around central doorway AND twin front windows
     if (inDoorBand) {
-      // Left & right spans between outer corner and doorway
       const sideFull = W * 0.5 - doorW * 0.5;
       if (inWinBand && sideFull > 1.8) {
         const winCenterX = doorW * 0.5 + sideFull * 0.52;
-        const innerSeg = winCenterX - winW * 0.5 - doorW * 0.5;
-        const outerSeg = W * 0.5 + cornerProtrude - (winCenterX + winW * 0.5);
+        const innerSeg = Math.max(0.18, winCenterX - (winW * 0.5 + winPad) - doorW * 0.5);
+        const outerSeg = Math.max(0.18, W * 0.5 + cornerProtrude - (winCenterX + winW * 0.5 + winPad));
         for (const s of [-1, 1]) {
           addLogSegment(group, 'x', innerSeg, s * (doorW * 0.5 + innerSeg * 0.5), ly, D * 0.5, logR, mats.log, mats.logEnd);
           addLogSegment(group, 'x', outerSeg, s * (W * 0.5 + cornerProtrude - outerSeg * 0.5), ly, D * 0.5, logR, mats.log, mats.logEnd);
@@ -495,10 +526,10 @@ function buildHeroCabin(
     // Side walls (-X and +X): offset half a log height for authentic interlocking corner joints!
     const sideY = ly + logStep * 0.45;
     if (sideY < wallTopY + 0.08) {
-      const sideInWin = sideY > winBottom + 0.04 && sideY < winTop - 0.04;
+      const sideInWin = sideY > winBottom - 0.04 && sideY < winTop + 0.04;
       for (const sx of [-1, 1]) {
         if (sideInWin) {
-          const halfSpan = (D - winW) * 0.5 + cornerProtrude;
+          const halfSpan = (D - (winW + winPad * 2)) * 0.5 + cornerProtrude;
           addLogSegment(group, 'z', halfSpan, sx * W * 0.5, sideY, -D * 0.5 - cornerProtrude + halfSpan * 0.5, logR, mats.log, mats.logEnd);
           addLogSegment(group, 'z', halfSpan, sx * W * 0.5, sideY, D * 0.5 + cornerProtrude - halfSpan * 0.5, logR, mats.log, mats.logEnd);
         } else {
@@ -508,17 +539,48 @@ function buildHeroCabin(
     }
   }
 
-  // 3. Blue-Painted Timber Window Frames with Clear Glass Panes
+  // 3. Blue-Painted Timber Window Frames + Decorative Wooden Shutters + Deep Interior Sills
   const sideFull = W * 0.5 - doorW * 0.5;
   const frontWinX = doorW * 0.5 + sideFull * 0.52;
   const winMidY = (winBottom + winTop) * 0.5;
+  const shutterMat = new THREE.MeshStandardMaterial({ color: '#2e5d78', roughness: 0.65 });
+  const addShutters = (wx: number, wy: number, wz: number, rotYWin: number, spanW: number, outSign: number) => {
+    const sg = new THREE.Group();
+    sg.position.set(wx, wy, wz);
+    sg.rotation.y = rotYWin;
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.32, winH + 0.08, 0.05), shutterMat);
+      sh.position.set(s * (spanW * 0.5 + 0.25), 0, outSign * 0.21);
+      sh.castShadow = true;
+      sg.add(sh);
+    }
+    group.add(sg);
+  };
+
   for (const s of [-1, 1]) {
     addWindowFrame(group, winW, winH, mats.trimBlue, mats.glassClear, [s * frontWinX, winMidY, D * 0.5], 0);
+    addShutters(s * frontWinX, winMidY, D * 0.5, 0, winW, 1);
     addWindowFrame(group, winW, winH, mats.trimBlue, mats.glassClear, [s * W * 0.5, winMidY, 0], Math.PI / 2);
+    addShutters(s * W * 0.5, winMidY, 0, Math.PI / 2, winW, s);
   }
   if (mode === 'teahouse_empty') {
     addWindowFrame(group, 1.8, winH, mats.trimBlue, mats.glassClear, [0, winMidY, -D * 0.5], 0);
+    addShutters(0, winMidY, -D * 0.5, 0, 1.8, -1);
   }
+
+  // Warm Glowing Porch Wall Lantern beside Front Entrance Door
+  const porchLampBulb = new THREE.MeshStandardMaterial({
+    color: '#ffdf9e',
+    emissive: '#ff9f3b',
+    emissiveIntensity: 1.4,
+    roughness: 0.25,
+  });
+  ctx.windowGlowMaterials.push(porchLampBulb);
+  const pBracket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.26), mats.iron);
+  pBracket.position.set(doorW * 0.5 + 0.28, floorH + 1.98, D * 0.5 + 0.24);
+  const pLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.2, 6), porchLampBulb);
+  pLantern.position.set(doorW * 0.5 + 0.28, floorH + 1.86, D * 0.5 + 0.34);
+  group.add(pBracket, pLantern);
 
   // 4. Door Frame & Interactive Hinged Wooden Door (X1)
   const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.22, 0.14, 0.34), mats.trimBlue);
@@ -782,7 +844,7 @@ function buildHeroCabin(
       group.add(chair);
     }
 
-    // F. Wooden Sideboard Cabinet + Stacked Colorful Quilts (against right wall)
+    // F. Wooden Sideboard Cabinet + Stacked Colorful Quilts + Wall Shelf with Ceramic Jars (right wall)
     const cab = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 1.65), mats.logDark);
     cab.position.set(W * 0.5 - 0.55, floorH + 0.525, -1.25);
     cab.castShadow = true;
@@ -796,6 +858,125 @@ function buildHeroCabin(
       q.position.set(W * 0.5 - 0.55, floorH + 1.12 + qi * 0.145, -1.45);
       q.rotation.y = (qi - 1) * 0.08;
       group.add(q);
+    });
+    // Wall shelf above sideboard with ceramic bowls & brass pitcher
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 1.45), mats.plank);
+    shelf.position.set(W * 0.5 - 0.36, floorH + 1.92, -1.25);
+    group.add(shelf);
+    const ceramicMat = new THREE.MeshStandardMaterial({ color: '#d8cfc0', roughness: 0.45 });
+    for (let j = 0; j < 3; j++) {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.18 + j * 0.04, 9), j === 1 ? copperMat : ceramicMat);
+      jar.position.set(W * 0.5 - 0.36, floorH + 2.04 + j * 0.02, -1.65 + j * 0.36);
+      group.add(jar);
+    }
+
+    // G. Mantel Decor (Framed Altay Snow Mountain Oil Painting + Glowing Brass Oil Lamp + Mugs)
+    const frameMesh = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.58, 0.05), mats.logDark);
+    frameMesh.position.set(-0.62, floorH + 1.8, -D * 0.5 + 1.03);
+    const artMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.74, 0.48),
+      new THREE.MeshStandardMaterial({ map: tex.mountainArt, roughness: 0.65 })
+    );
+    artMesh.position.set(-0.62, floorH + 1.8, -D * 0.5 + 1.06);
+    group.add(frameMesh, artMesh);
+
+    const oilLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.12, 8), copperMat);
+    oilLampBase.position.set(0.75, floorH + 1.58, -D * 0.5 + 1.06);
+    const oilLampGlow = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.065, 0.16, 8),
+      new THREE.MeshStandardMaterial({ color: '#ffe4a8', emissive: '#ffaa3b', emissiveIntensity: 1.6, roughness: 0.2 })
+    );
+    oilLampGlow.position.set(0.75, floorH + 1.72, -D * 0.5 + 1.06);
+    group.add(oilLampBase, oilLampGlow);
+
+    // H. Wrought-Iron Fireplace Tool Stand & Woven Birch Firewood Basket beside Hearth
+    const basket = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.22, 0.34, 10),
+      new THREE.MeshStandardMaterial({ color: '#7a5430', roughness: 0.92 })
+    );
+    basket.position.set(-1.38, floorH + 0.17, -D * 0.5 + 0.78);
+    group.add(basket);
+    for (let k = 0; k < 4; k++) {
+      const splitLog = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.36, 6), mats.log);
+      splitLog.position.set(-1.38 + (k - 1.5) * 0.07, floorH + 0.38, -D * 0.5 + 0.78 + ((k % 2) - 0.5) * 0.08);
+      splitLog.rotation.z = (k - 1.5) * 0.18;
+      group.add(splitLog);
+    }
+    const pokerStand = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.04, 8), mats.iron);
+    pokerStand.position.set(1.36, floorH + 0.02, -D * 0.5 + 0.82);
+    const pokerRod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.72, 6), mats.iron);
+    pokerRod.position.set(1.36, floorH + 0.38, -D * 0.5 + 0.82);
+    group.add(pokerStand, pokerRod);
+
+    // I. Kazakh / Tuvan Embroidered Wall Tapestry (挂毯) hung on Left Log Wall
+    const tapRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.05, 6), mats.logDark);
+    tapRod.rotation.x = Math.PI / 2;
+    tapRod.position.set(-W * 0.5 + 0.24, floorH + 2.28, -1.15);
+    const tapMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.88, 1.18),
+      new THREE.MeshStandardMaterial({ map: tex.tapestry, roughness: 0.92 })
+    );
+    tapMesh.rotation.y = Math.PI / 2;
+    tapMesh.position.set(-W * 0.5 + 0.24, floorH + 1.66, -1.15);
+    group.add(tapRod, tapMesh);
+
+    // J. Cozy Timber Sleeping Kang / Bed Corner (图瓦暖床/炕角 in back-left corner)
+    const bedGroup = new THREE.Group();
+    bedGroup.position.set(-W * 0.5 + 1.08, floorH, -D * 0.5 + 1.18);
+    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.36, 1.95), mats.logDark);
+    bedFrame.position.y = 0.22;
+    bedFrame.castShadow = true;
+    const headboard = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.88, 0.1), mats.logDark);
+    headboard.position.set(0, 0.54, -0.94);
+    const mattress = new THREE.Mesh(
+      new THREE.BoxGeometry(1.54, 0.18, 1.84),
+      new THREE.MeshStandardMaterial({ color: '#f2ece1', roughness: 0.95 })
+    );
+    mattress.position.y = 0.48;
+    const blanket = new THREE.Mesh(
+      new THREE.BoxGeometry(1.56, 0.14, 1.2),
+      new THREE.MeshStandardMaterial({ color: '#9c2c28', roughness: 0.92 })
+    );
+    blanket.position.set(0, 0.55, 0.28);
+    const pillow1 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.16, 0.38),
+      new THREE.MeshStandardMaterial({ color: '#265878', roughness: 0.9 })
+    );
+    pillow1.position.set(-0.36, 0.63, -0.66);
+    const pillow2 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.16, 0.38),
+      new THREE.MeshStandardMaterial({ color: '#e2aa3b', roughness: 0.9 })
+    );
+    pillow2.position.set(0.36, 0.63, -0.66);
+    bedGroup.add(bedFrame, headboard, mattress, blanket, pillow1, pillow2);
+    group.add(bedGroup);
+
+    // K. Rustic Wooden Coat Pegs + Scarf by Front Door & Potted Pine on Window Sill
+    const pegBar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.1, 0.05), mats.logDark);
+    pegBar.position.set(-1.35, floorH + 1.65, D * 0.5 - 0.22);
+    const hangScarf = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.68, 0.08),
+      new THREE.MeshStandardMaterial({ color: '#d99a32', roughness: 0.92 })
+    );
+    hangScarf.position.set(-1.45, floorH + 1.32, D * 0.5 - 0.26);
+    group.add(pegBar, hangScarf);
+
+    // Subtle rising steam wisps above the copper milk-tea kettle!
+    const steamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, depthWrite: false });
+    const steamWisps: THREE.Mesh[] = [];
+    for (let sw = 0; sw < 3; sw++) {
+      const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), steamMat);
+      wisp.position.set(-0.18, floorH + 0.86 + sw * 0.14, 0.33);
+      group.add(wisp);
+      steamWisps.push(wisp);
+    }
+    ctx.updatables.push((_dt, elapsed) => {
+      steamWisps.forEach((w, idx) => {
+        const phase = (elapsed * 0.55 + idx * 0.33) % 1;
+        w.position.y = floorH + 0.82 + phase * 0.58;
+        w.position.x = -0.18 + Math.sin(elapsed * 2 + idx * 2) * 0.04;
+        w.scale.setScalar(0.55 + Math.sin(phase * Math.PI) * 1.1);
+      });
     });
 
     // Interactions inside Hero Cabin 1:
@@ -859,10 +1040,23 @@ function buildHeroCabin(
     });
   } else {
     // Hero Cabin 2: Clean unfurnished hard-shell Tea House ready for future custom furnishing!
-    // Subtle wooden window-sill ledge overlooking the Hemu River & Bridge
-    const ledge = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.36), mats.plank);
-    ledge.position.set(0, winBottom + 0.04, -D * 0.5 + 0.24);
-    group.add(ledge);
+    // Deep interior wooden window sills across rear & side river-view windows
+    const rearLedge = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.08, 0.34), mats.plank);
+    rearLedge.position.set(0, winBottom + 0.02, -D * 0.5 + 0.24);
+    group.add(rearLedge);
+    for (const s of [-1, 1]) {
+      const sideLedge = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, winW + 0.3), mats.plank);
+      sideLedge.position.set(s * (W * 0.5 - 0.24), winBottom + 0.02, 0);
+      group.add(sideLedge);
+    }
+
+    // Reserved river-stone hearth base pad & ceiling flue collar in back-left corner for future stove/fireplace!
+    const reservedPad = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.1, 1.35), mats.stone);
+    reservedPad.position.set(-W * 0.28, floorH + 0.05, -D * 0.28);
+    reservedPad.receiveShadow = true;
+    const flueCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 10), mats.iron);
+    flueCollar.position.set(-W * 0.28, wallTopY + ridgeH * 0.48, -D * 0.28);
+    group.add(reservedPad, flueCollar);
 
     const emptyNoticePos = new THREE.Vector3(0, floorH + 1.1, 0)
       .applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY)

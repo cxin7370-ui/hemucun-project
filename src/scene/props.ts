@@ -574,6 +574,26 @@ function buildHadenViewpoint(ctx: WorldContext, tex: TextureBundle) {
   bench.castShadow = true;
   deck.add(bench);
 
+  // Rustic Timber Viewing Pavilion Canopy (哈登观景凉亭屋盖)
+  for (const sx of [-2.35, 2.35]) {
+    for (const sz of [-1.55, 1.55]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.85, 7), logMat);
+      col.position.set(sx, 1.72, sz);
+      col.castShadow = true;
+      deck.add(col);
+    }
+  }
+  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(3.85, 1.35, 4), plankMat);
+  pavRoof.rotation.y = Math.PI * 0.25;
+  pavRoof.position.set(0, 3.72, 0);
+  pavRoof.castShadow = true;
+  deck.add(pavRoof);
+  const pavSnow = new THREE.Mesh(new THREE.ConeGeometry(3.92, 0.88, 4), snowMat);
+  pavSnow.rotation.y = Math.PI * 0.25;
+  pavSnow.position.set(0, 4.02, 0);
+  deck.add(pavSnow);
+  ctx.snowMeshes.push(pavSnow);
+
   // Walkable surface
   ctx.walkableSurfaces.push({
     id: 'haden_viewpoint_deck',
@@ -603,6 +623,112 @@ function buildHadenViewpoint(ctx: WorldContext, tex: TextureBundle) {
   });
 
   ctx.scene.add(deck);
+}
+
+/** Builds Hemu River Scenic Wooden Boardwalk (禾木沿河木栈道) along the west bank */
+function buildRiverBoardwalk(ctx: WorldContext, tex: TextureBundle) {
+  const group = new THREE.Group();
+  group.name = 'HemuRiverBoardwalk';
+  const plankMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.84 });
+  const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.86 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
+
+  // Runs along west riverbank from z = -14 south to z = 26 (skipping the bridge junction z ∈ [5.5, 10.5])
+  const segments: Array<[number, number]> = [
+    [-13, 5.2],
+    [10.8, 25.5],
+  ];
+  for (const [zStart, zEnd] of segments) {
+    const steps = Math.round((zEnd - zStart) / 1.15);
+    for (let i = 0; i < steps; i++) {
+      const z = zStart + (i + 0.5) * ((zEnd - zStart) / steps);
+      const rx = riverCenterX(z) - 5.45;
+      const ry = getGroundHeight(rx, z);
+      const nextZ = z + 0.8;
+      const nextX = riverCenterX(nextZ) - 5.45;
+      const angle = Math.atan2(nextX - rx, nextZ - z);
+
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 1.02), plankMat);
+      plank.position.set(rx, ry + 0.16, z);
+      plank.rotation.y = angle;
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      group.add(plank);
+
+      // Riverside safety railing post every 2 steps
+      if (i % 2 === 0) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.96, 6), logMat);
+        post.position.set(rx + 0.78, ry + 0.56, z);
+        post.castShadow = true;
+        group.add(post);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), snowMat);
+        cap.scale.set(1.1, 0.5, 1.1);
+        cap.position.set(rx + 0.78, ry + 1.06, z);
+        group.add(cap);
+        ctx.snowMeshes.push(cap);
+      }
+    }
+  }
+  ctx.scene.add(group);
+}
+
+/** Builds Rustic Wooden Direction Signposts (禾木风物指路牌) at Main Street & Bridge Plaza */
+function buildVillageSignposts(ctx: WorldContext, tex: TextureBundle) {
+  const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
+  const signMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.78 });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
+
+  const posts: Array<{ x: number; z: number; title: string; body: string }> = [
+    {
+      x: -7.4,
+      z: 9.8,
+      title: '禾木桥头路标',
+      body: '向东过禾木老木桥 → 东岸白桦林与河畔茶屋；向西沿主街 → 百年图瓦火炉老屋与雪地马厩；向南 → 篝火广场；向西北登山步道 → 哈登观景台。',
+    },
+    {
+      x: -17.5,
+      z: -6.5,
+      title: '哈登观景台登山口',
+      body: '沿西北缓坡步道向上行进即可抵达哈登观景台凉亭，清晨在此可俯瞰整个禾木村的炊烟晨雾与北侧阿勒泰雪山。',
+    },
+  ];
+
+  for (const sp of posts) {
+    const sy = getGroundHeight(sp.x, sp.z);
+    const g = new THREE.Group();
+    g.position.set(sp.x, sy, sp.z);
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.35, 7), logMat);
+    pole.position.y = 1.18;
+    pole.castShadow = true;
+    g.add(pole);
+
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 5), snowMat);
+    cap.scale.set(1.1, 0.55, 1.1);
+    cap.position.y = 2.38;
+    g.add(cap);
+    ctx.snowMeshes.push(cap);
+
+    // Three staggered wooden arrow boards
+    const angles = [0.2, -1.35, 2.1];
+    angles.forEach((ang, idx) => {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.2, 0.06), signMat);
+      board.position.set(Math.cos(ang) * 0.34, 1.98 - idx * 0.28, Math.sin(ang) * 0.34);
+      board.rotation.y = -ang;
+      board.castShadow = true;
+      g.add(board);
+    });
+
+    ctx.interactables.push({
+      id: `sign_${Math.round(sp.x)}_${Math.round(sp.z)}`,
+      position: new THREE.Vector3(sp.x, sy + 1.3, sp.z),
+      radius: 2.6,
+      getLabel: () => `查看路标 · ${sp.title}`,
+      onInteract: () => ctx.showInfoCard('村落导览', sp.title, sp.body),
+    });
+
+    ctx.scene.add(g);
+  }
 }
 
 /** Builds warm wooden village lamp posts along roads & bridgehead */
@@ -877,6 +1003,8 @@ export function buildPropsAndEnvironment(ctx: WorldContext, tex: TextureBundle) 
   buildCourtyardBonfire(ctx, tex);
   buildWoodenSleigh(ctx, tex);
   buildHadenViewpoint(ctx, tex);
+  buildRiverBoardwalk(ctx, tex);
+  buildVillageSignposts(ctx, tex);
   buildLampPosts(ctx, tex);
   buildVillageFences(ctx, tex);
   buildVegetation(ctx, tex);

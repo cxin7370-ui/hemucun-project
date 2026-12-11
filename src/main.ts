@@ -6,6 +6,7 @@ import { buildAllCabins } from './scene/cabins';
 import { buildPropsAndEnvironment } from './scene/props';
 import { buildAtmosphere } from './scene/atmosphere';
 import { PlayerController } from './scene/player';
+import { VillageMinimap } from './scene/minimap';
 import { CameraMode, Interactable, Season, TimeOfDay, WorldContext } from './scene/types';
 
 const host = document.getElementById('canvas-host')!;
@@ -195,7 +196,32 @@ document.querySelectorAll('.poi-btn').forEach((btn) => {
   btn.addEventListener('click', () => goToPOI((btn as HTMLElement).dataset.poi!));
 });
 
-// Help & Info Card & Stand-Up buttons
+// Help, Village Map & Info Card & Stand-Up buttons
+const minimapCardEl = document.getElementById('minimap-card')!;
+const mapToggleBtn = document.getElementById('btn-map-toggle')!;
+const minimap = new VillageMinimap(
+  document.getElementById('minimap-canvas') as HTMLCanvasElement,
+  (poi, wx, wz) => {
+    if (poi === 'custom' && wx !== undefined && wz !== undefined) {
+      player.teleport(wx, wz, player.yaw, player.mode === 'diorama' ? 'third' : player.mode);
+      setCameraMode(player.mode);
+      showToast('已传送至地图选点位置');
+    } else {
+      goToPOI(poi);
+    }
+  }
+);
+
+function toggleMinimap() {
+  const hidden = minimapCardEl.classList.toggle('hidden');
+  mapToggleBtn.classList.toggle('active', !hidden);
+}
+mapToggleBtn.addEventListener('click', toggleMinimap);
+document.getElementById('btn-close-map')!.addEventListener('click', () => {
+  minimapCardEl.classList.add('hidden');
+  mapToggleBtn.classList.remove('active');
+});
+
 document.getElementById('btn-help-toggle')!.addEventListener('click', () => {
   helpCardEl.classList.toggle('hidden');
 });
@@ -227,9 +253,12 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'Digit2') setCameraMode('third');
   else if (e.code === 'Digit3') setCameraMode('first');
   else if (e.code === 'KeyE') triggerInteraction();
+  else if (e.code === 'KeyM') toggleMinimap();
   else if (e.code === 'Escape') {
     infoCardEl.classList.add('hidden');
     helpCardEl.classList.add('hidden');
+    minimapCardEl.classList.add('hidden');
+    mapToggleBtn.classList.remove('active');
   }
 });
 
@@ -258,6 +287,11 @@ function animate() {
 
   for (const fn of ctx.updatables) {
     fn(dt, elapsed, currentSeason, currentTime);
+  }
+
+  // Update 2D village map when visible
+  if (!minimapCardEl.classList.contains('hidden')) {
+    minimap.render(player.position.x, player.position.z, player.yaw, currentSeason);
   }
 
   // Find nearest interactable when in 1st or 3rd person walk mode

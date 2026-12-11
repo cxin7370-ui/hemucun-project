@@ -28,6 +28,8 @@ export interface TextureBundle {
   stoneMasonry: THREE.CanvasTexture;
   shyrdakRug: THREE.CanvasTexture;
   firewoodEnds: THREE.CanvasTexture;
+  tapestry: THREE.CanvasTexture;
+  mountainArt: THREE.CanvasTexture;
 }
 
 export function createTextureBundle(): TextureBundle {
@@ -232,6 +234,87 @@ export function createTextureBundle(): TextureBundle {
   }
   const firewoodEnds = finalizeTex(fc, 1, 1, true);
 
+  // 7. Kazakh / Tuvan embroidered wall tapestry (民族壁挂毯)
+  const [tc, tctx] = makeCanvas(512, 320);
+  tctx.fillStyle = '#1b3854';
+  tctx.fillRect(0, 0, 512, 320);
+  // Warm crimson horizontal bands
+  tctx.fillStyle = '#9e2629';
+  tctx.fillRect(16, 16, 480, 288);
+  tctx.strokeStyle = '#e8b343';
+  tctx.lineWidth = 8;
+  tctx.strokeRect(24, 24, 464, 272);
+  // Repeating ram-horn / diamond step motifs across tapestry
+  for (let i = 0; i < 4; i++) {
+    const cx = 88 + i * 112;
+    const cy = 160;
+    tctx.fillStyle = '#1f446b';
+    tctx.beginPath();
+    tctx.moveTo(cx, cy - 68);
+    tctx.lineTo(cx + 48, cy);
+    tctx.lineTo(cx, cy + 68);
+    tctx.lineTo(cx - 48, cy);
+    tctx.closePath();
+    tctx.fill();
+    tctx.strokeStyle = '#f5ead6';
+    tctx.lineWidth = 4;
+    tctx.stroke();
+
+    tctx.fillStyle = '#e8b343';
+    tctx.beginPath();
+    tctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    tctx.fill();
+  }
+  // Golden fringe tassels along bottom
+  tctx.fillStyle = '#e8b343';
+  for (let x = 24; x < 490; x += 14) {
+    tctx.fillRect(x, 294, 5, 22);
+  }
+  const tapestry = finalizeTex(tc, 1, 1, true);
+
+  // 8. Framed Altay Snow Mountain & Golden Birch Oil Painting (壁炉上方风景画)
+  const [mc, mctx] = makeCanvas(384, 256);
+  const sky = mctx.createLinearGradient(0, 0, 0, 150);
+  sky.addColorStop(0, '#3a6a8c');
+  sky.addColorStop(0.65, '#89b7cc');
+  sky.addColorStop(1, '#f4d29c');
+  mctx.fillStyle = sky;
+  mctx.fillRect(0, 0, 384, 256);
+  // Twin Altay snow peaks
+  mctx.fillStyle = '#f4f8fc';
+  mctx.beginPath();
+  mctx.moveTo(10, 175);
+  mctx.lineTo(125, 58);
+  mctx.lineTo(205, 132);
+  mctx.lineTo(285, 48);
+  mctx.lineTo(380, 175);
+  mctx.closePath();
+  mctx.fill();
+  // Shaded mountain flanks
+  mctx.fillStyle = '#4c7591';
+  mctx.beginPath();
+  mctx.moveTo(125, 58);
+  mctx.lineTo(175, 165);
+  mctx.lineTo(205, 132);
+  mctx.closePath();
+  mctx.fill();
+  mctx.beginPath();
+  mctx.moveTo(285, 48);
+  mctx.lineTo(335, 175);
+  mctx.lineTo(380, 175);
+  mctx.closePath();
+  mctx.fill();
+  // Golden birch & valley foreground
+  mctx.fillStyle = '#2d593a';
+  mctx.fillRect(0, 168, 384, 88);
+  mctx.fillStyle = '#e6a832';
+  for (let i = 0; i < 16; i++) {
+    mctx.beginPath();
+    mctx.arc(20 + i * 24, 184 + (i % 3) * 8, 16, 0, Math.PI * 2);
+    mctx.fill();
+  }
+  const mountainArt = finalizeTex(mc, 1, 1, true);
+
   return {
     logWood,
     logWoodDark,
@@ -241,5 +324,7 @@ export function createTextureBundle(): TextureBundle {
     stoneMasonry,
     shyrdakRug,
     firewoodEnds,
+    tapestry,
+    mountainArt,
   };
 }

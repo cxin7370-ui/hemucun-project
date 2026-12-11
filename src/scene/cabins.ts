@@ -908,16 +908,16 @@ function buildHeroCabin(
     pokerRod.position.set(1.36, floorH + 0.38, -D * 0.5 + 0.82);
     group.add(pokerStand, pokerRod);
 
-    // I. Kazakh / Tuvan Embroidered Wall Tapestry (挂毯) hung on Left Log Wall
-    const tapRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.05, 6), mats.logDark);
+    // I. Kazakh / Tuvan Embroidered Wall Tapestry (挂毯) hung cleanly above bed behind left side window
+    const tapRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.62, 6), mats.logDark);
     tapRod.rotation.x = Math.PI / 2;
-    tapRod.position.set(-W * 0.5 + 0.24, floorH + 2.28, -1.15);
+    tapRod.position.set(-W * 0.5 + 0.24, floorH + 2.32, -1.78);
     const tapMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.88, 1.18),
+      new THREE.PlaneGeometry(1.48, 0.96),
       new THREE.MeshStandardMaterial({ map: tex.tapestry, roughness: 0.92 })
     );
     tapMesh.rotation.y = Math.PI / 2;
-    tapMesh.position.set(-W * 0.5 + 0.24, floorH + 1.66, -1.15);
+    tapMesh.position.set(-W * 0.5 + 0.24, floorH + 1.82, -1.78);
     group.add(tapRod, tapMesh);
 
     // J. Cozy Timber Sleeping Kang / Bed Corner (图瓦暖床/炕角 in back-left corner)
@@ -1077,13 +1077,13 @@ function buildHeroCabin(
   }
 
   // X4: Interior lantern toggle near doorway inside
-  const switchWorld = new THREE.Vector3(doorW * 0.72, floorH + 1.3, D * 0.5 - 0.55)
+  const switchWorld = new THREE.Vector3(doorW * 0.85, floorH + 1.3, D * 0.5 - 0.35)
     .applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY)
     .add(group.position);
   ctx.interactables.push({
     id: `${id}_lamp`,
     position: switchWorld,
-    radius: 1.8,
+    radius: 1.15,
     getLabel: () => (lanternOn ? '关闭屋内暖灯' : '点亮屋内暖灯'),
     onInteract: () => {
       lanternOn = !lanternOn;
@@ -1129,7 +1129,7 @@ function buildHeroCabin(
   ctx.interactables.push({
     id: `${id}_door_interact`,
     position: doorWorldPos,
-    radius: 2.3,
+    radius: 1.4,
     getLabel: () => (doorOpen ? `关闭${name}大门` : `推开${name}大门`),
     onInteract: toggleDoor,
   });

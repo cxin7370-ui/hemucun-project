@@ -168,14 +168,14 @@ function goToPOI(poi: string) {
       showToast('已传送至 · 图瓦火炉老屋门前');
       break;
     case 'cabin1_in':
-      player.teleport(-12.1, 6.5, -Math.PI * 0.5, 'first');
-      player.pitch = -0.1;
+      player.teleport(-12.75, 6.5, -Math.PI * 0.5, 'first');
+      player.pitch = -0.05;
       setCameraMode('first');
       showToast('已进入 · 图瓦火炉老屋（I1 鹅卵石壁炉与阿勒泰滑雪板）');
       break;
     case 'cabin2_in':
-      player.teleport(22.3, 11.5, Math.PI * 0.5, 'first');
-      player.pitch = -0.06;
+      player.teleport(23.1, 11.5, Math.PI * 0.5, 'first');
+      player.pitch = -0.04;
       setCameraMode('first');
       showToast('已进入 · 河畔茶屋（待填充硬装空间）');
       break;

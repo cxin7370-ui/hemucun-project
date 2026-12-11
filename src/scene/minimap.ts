@@ -9,15 +9,17 @@ export interface MapMarker {
   z: number;
   color: string;
   poi?: string;
+  dx?: number;
+  dy?: number;
 }
 
 const LANDMARKS: MapMarker[] = [
-  { id: 'hero1', label: '图瓦老屋', x: -14.5, z: 6.5, color: '#e69d45', poi: 'cabin1_in' },
-  { id: 'hero2', label: '河畔茶屋', x: 24.5, z: 11.5, color: '#5fb2d4', poi: 'cabin2_in' },
-  { id: 'bridge', label: '禾木老桥', x: riverCenterX(BRIDGE_Z), z: BRIDGE_Z, color: '#f2c166', poi: 'bridge' },
-  { id: 'bonfire', label: '篝火广场', x: -5.5, z: 14.5, color: '#ff6d2b', poi: 'bonfire' },
-  { id: 'horses', label: '雪地马厩', x: -24.0, z: 3.5, color: '#d4b483', poi: 'cabin1' },
-  { id: 'view', label: '哈登观景台', x: -28.0, z: -18.0, color: '#8ad49e', poi: 'viewpoint' },
+  { id: 'hero1', label: '图瓦老屋', x: -14.5, z: 6.5, color: '#e69d45', poi: 'cabin1_in', dx: 0, dy: -8 },
+  { id: 'hero2', label: '河畔茶屋', x: 24.5, z: 11.5, color: '#5fb2d4', poi: 'cabin2_in', dx: 4, dy: -8 },
+  { id: 'bridge', label: '禾木老桥', x: riverCenterX(BRIDGE_Z), z: BRIDGE_Z, color: '#f2c166', poi: 'bridge', dx: 0, dy: 14 },
+  { id: 'bonfire', label: '篝火', x: -5.5, z: 14.5, color: '#ff6d2b', poi: 'bonfire', dx: -4, dy: 14 },
+  { id: 'horses', label: '雪地马厩', x: -24.0, z: 3.5, color: '#d4b483', poi: 'cabin1', dx: -10, dy: 14 },
+  { id: 'view', label: '哈登观景台', x: -28.0, z: -18.0, color: '#8ad49e', poi: 'viewpoint', dx: 6, dy: -8 },
 ];
 
 const STD_CABINS: Array<[number, number]> = [
@@ -32,7 +34,7 @@ const STD_CABINS: Array<[number, number]> = [
 export class VillageMinimap {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private size = 210;
+  private size = 184;
 
   constructor(canvas: HTMLCanvasElement, onTeleport: (poi: string, x?: number, z?: number) => void) {
     this.canvas = canvas;
@@ -83,7 +85,7 @@ export class VillageMinimap {
       summer: '#5e944d',
     };
     ctx.beginPath();
-    ctx.arc(S * 0.5, S * 0.5, S * 0.43, 0, Math.PI * 2);
+    ctx.arc(S * 0.5, S * 0.5, S * 0.44, 0, Math.PI * 2);
     ctx.fillStyle = baseFill[season];
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.45)';
@@ -93,11 +95,11 @@ export class VillageMinimap {
     // 2. Northern Altay Twin Mountain Peaks Contour
     ctx.fillStyle = 'rgba(46, 82, 62, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(this.worldToPx(-20), this.worldToPx(-37), 22, 13, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(this.worldToPx(20), this.worldToPx(-38), 23, 14, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(this.worldToPx(-20), this.worldToPx(-37), 20, 11, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(this.worldToPx(20), this.worldToPx(-38), 21, 12, 0.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.75)';
-    ctx.font = '600 9px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = '600 8.5px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('阿勒泰雪山', S * 0.5, this.worldToPx(-41));
 
@@ -111,13 +113,13 @@ export class VillageMinimap {
       else ctx.lineTo(px, py);
     }
     ctx.strokeStyle = season === 'winter' ? '#7ac6df' : '#3296a8';
-    ctx.lineWidth = 9;
+    ctx.lineWidth = 8;
     ctx.lineCap = 'round';
     ctx.stroke();
 
     // 4. Village Main Street & Bridge Cross-Road
-    ctx.strokeStyle = 'rgba(84, 96, 108, 0.55)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(84, 96, 108, 0.52)';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     for (let z = -20; z <= 38; z += 4) {
       const mx = -10.2 + Math.sin(z * 0.065) * 3.8;
@@ -130,46 +132,45 @@ export class VillageMinimap {
     ctx.lineTo(this.worldToPx(25), this.worldToPx(BRIDGE_Z + 1.5));
     ctx.stroke();
 
-    // 5. Standard Cabins (small warm wooden squares)
+    // 5. Standard Cabins
     ctx.fillStyle = '#7d4d2a';
     for (const [cx, cz] of STD_CABINS) {
-      ctx.fillRect(this.worldToPx(cx) - 3.5, this.worldToPx(cz) - 3, 7, 6);
+      ctx.fillRect(this.worldToPx(cx) - 3, this.worldToPx(cz) - 2.5, 6, 5);
     }
 
-    // 6. Interactive Landmark Pins + Labels
+    // 6. Interactive Landmark Pins + Clean Non-Overlapping Labels
     for (const lm of LANDMARKS) {
       const px = this.worldToPx(lm.x);
       const py = this.worldToPx(lm.z);
       ctx.beginPath();
-      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
       ctx.fillStyle = lm.color;
       ctx.fill();
       ctx.strokeStyle = '#141e26';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      ctx.fillStyle = '#12202b';
-      ctx.font = '700 8.5px sans-serif';
-      ctx.fillText(lm.label, px, py - 6.5);
+      ctx.fillStyle = '#101d28';
+      ctx.font = '700 8px sans-serif';
+      ctx.fillText(lm.label, px + (lm.dx || 0), py + (lm.dy || -7));
     }
 
-    // 7. Live Player Arrow + Direction Cone
+    // 7. Live Player Arrow
     const ppx = this.worldToPx(playerX);
     const ppy = this.worldToPx(playerZ);
     ctx.save();
     ctx.translate(ppx, ppy);
-    // In Three.js yaw=0 faces +Z (down on map), yaw=PI/2 faces +X (right on map)
     ctx.rotate(-playerYaw + Math.PI);
     ctx.fillStyle = '#d93829';
     ctx.beginPath();
-    ctx.moveTo(0, -6.5);
-    ctx.lineTo(4.5, 4.5);
-    ctx.lineTo(0, 2.2);
-    ctx.lineTo(-4.5, 4.5);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(4, 4);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(-4, 4);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.1;
     ctx.stroke();
     ctx.restore();
   }

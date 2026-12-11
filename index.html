@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>禾木村 3D 交互漫游 — 阿勒泰雪山木刻楞微缩世界</title>
+    <meta name="description" content="新疆阿勒泰禾木村 3D 风格化交互漫游场景：支持沙盘鸟瞰、第一人称与第三人称视角切换，可推门进入图瓦火炉老屋与河畔奶茶茶屋，支持春夏秋冬四季与昼夜晨雾无缝切换。" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='24' font-size='24'>🏔️</text></svg>" />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <div id="canvas-host"></div>
+
+    <!-- Top-left: Title + Camera Mode Switcher -->
+    <header class="hud-top-left">
+      <div class="brand-card">
+        <div class="brand-title-row">
+          <h1 class="brand-title">禾木村 · HEMU</h1>
+          <span class="brand-sub">新疆阿勒泰 3D 漫游</span>
+        </div>
+        <div class="mode-switcher" role="group" aria-label="视角切换">
+          <button id="btn-mode-diorama" class="mode-btn active" data-mode="diorama" title="快捷键 1">
+            <span class="key-cap">1</span>沙盘鸟瞰
+          </button>
+          <button id="btn-mode-third" class="mode-btn" data-mode="third" title="快捷键 2">
+            <span class="key-cap">2</span>第三人称
+          </button>
+          <button id="btn-mode-first" class="mode-btn" data-mode="first" title="快捷键 3">
+            <span class="key-cap">3</span>第一人称
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Top-right: Season & Time of Day Controls -->
+    <aside class="hud-top-right">
+      <div class="env-panel">
+        <div class="env-row">
+          <span class="env-label">季节</span>
+          <div class="seg-group" role="group" aria-label="季节切换">
+            <button id="btn-season-winter" class="seg-btn active" data-season="winter">冬雪</button>
+            <button id="btn-season-autumn" class="seg-btn" data-season="autumn">金秋</button>
+            <button id="btn-season-spring" class="seg-btn" data-season="spring">春日</button>
+            <button id="btn-season-summer" class="seg-btn" data-season="summer">盛夏</button>
+          </div>
+        </div>
+        <div class="env-row">
+          <span class="env-label">天时</span>
+          <div class="seg-group" role="group" aria-label="天时切换">
+            <button id="btn-time-noon" class="seg-btn active" data-time="noon">晴昼</button>
+            <button id="btn-time-dawn" class="seg-btn" data-time="dawn">晨雾</button>
+            <button id="btn-time-sunset" class="seg-btn" data-time="sunset">黄昏</button>
+            <button id="btn-time-night" class="seg-btn" data-time="night">雪夜</button>
+          </div>
+        </div>
+      </div>
+      <button id="btn-help-toggle" class="icon-pill" title="操作说明">操作指南</button>
+    </aside>
+
+    <!-- Crosshair (First-person subtle dot) -->
+    <div id="crosshair" class="crosshair hidden"></div>
+
+    <!-- Contextual Interaction Prompt -->
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <span class="prompt-key">E</span>
+      <span id="interact-text">推开木门</span>
+    </div>
+
+    <!-- Seated Mode Banner -->
+    <div id="seated-banner" class="seated-banner hidden">
+      <span id="seated-text">正在围炉赏雪</span>
+      <button id="btn-stand-up" class="stand-btn">起身 (WASD / E)</button>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Cultural Discovery Card (X6) -->
+    <section id="info-card" class="info-card hidden" aria-live="polite">
+      <div class="info-card-header">
+        <span id="info-tag" class="info-tag">禾木风物</span>
+        <button id="btn-close-info" class="close-btn" aria-label="关闭">×</button>
+      </div>
+      <h2 id="info-title" class="info-title">图瓦人木刻楞</h2>
+      <p id="info-body" class="info-body"></p>
+    </section>
+
+    <!-- Controls Help Drawer -->
+    <section id="help-card" class="help-card hidden">
+      <div class="info-card-header">
+        <span class="info-tag">漫游操作指南</span>
+        <button id="btn-close-help" class="close-btn" aria-label="关闭">×</button>
+      </div>
+      <ul class="help-list">
+        <li><strong>视角切换</strong>：按 <code>1</code> 沙盘鸟瞰 / <code>2</code> 第三人称 / <code>3</code> 第一人称</li>
+        <li><strong>角色移动</strong>：<code>W A S D</code> 或方向键行走，<code>Shift</code> 轻跑，<code>Space</code> 跳跃</li>
+        <li><strong>镜头环视</strong>：按住鼠标左键拖拽旋转视野；第一人称双击画面可锁定鼠标</li>
+        <li><strong>场景交互</strong>：靠近木屋大门、火炉、篝火、茶屋卡座、雪地马匹或风物点时按 <code>E</code>（或点击提示条）</li>
+        <li><strong>快捷传送</strong>：点击底部景点按钮一键直达禾木桥、木屋室内或哈登观景台</li>
+      </ul>
+    </section>
+
+    <!-- Bottom POI Quick Teleport Bar -->
+    <nav class="hud-bottom" aria-label="快捷景点传送">
+      <div class="poi-bar">
+        <button class="poi-btn" data-poi="overview">全景沙盘</button>
+        <button class="poi-btn" data-poi="bridge">禾木老桥</button>
+        <button class="poi-btn" data-poi="cabin1">火炉老屋</button>
+        <button class="poi-btn" data-poi="cabin1_in">进入主屋</button>
+        <button class="poi-btn" data-poi="cabin2_in">河畔茶屋</button>
+        <button class="poi-btn" data-poi="bonfire">雪地篝火</button>
+        <button class="poi-btn" data-poi="viewpoint">哈登观景台</button>
+      </div>
+    </nav>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

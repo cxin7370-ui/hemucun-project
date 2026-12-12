@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { getGroundHeight, isInsideIsland, isInsideRiver } from './terrain';
+import { getGroundHeight, ISLAND_RADIUS, isInsideIsland, isInsideRiver } from './terrain';
 import { CameraMode, SeatConfig, WorldContext } from './types';
 
 export class PlayerController {
   public mode: CameraMode = 'diorama';
-  public position = new THREE.Vector3(-4.5, 1.0, 8.0);
-  public yaw = Math.PI * 0.5; // Facing east across Hemu Bridge initially
+  public position = new THREE.Vector3(-6.2, 1.0, 20.6);
+  public yaw = -0.45; // Facing NW across Hemu Bridge initially
   public pitch = -0.12;
   public seated: SeatConfig | null = null;
 
@@ -47,8 +47,8 @@ export class PlayerController {
     this.orbitControls.enableDamping = true;
     this.orbitControls.dampingFactor = 0.06;
     this.orbitControls.maxPolarAngle = Math.PI * 0.48;
-    this.orbitControls.minDistance = 14;
-    this.orbitControls.maxDistance = 135;
+    this.orbitControls.minDistance = 12;
+    this.orbitControls.maxDistance = 185;
     this.resetDioramaCamera();
 
     // 2. Stylized Winter-Parka Traveler Avatar (1.72m tall)
@@ -148,8 +148,19 @@ export class PlayerController {
   }
 
   public resetDioramaCamera() {
-    this.camera.position.set(0, 56, 74);
-    this.orbitControls.target.set(0, 4.5, -2);
+    this.camera.position.set(22, 68, 96);
+    this.orbitControls.target.set(6, 3.2, 6);
+    this.orbitControls.update();
+  }
+
+  public focusDioramaOn(x: number, z: number, dist = 17) {
+    if (this.seated) this.standUp();
+    this.mode = 'diorama';
+    this.orbitControls.enabled = true;
+    this.avatar.visible = true;
+    const y = getGroundHeight(x, z);
+    this.orbitControls.target.set(x, y + 2.2, z);
+    this.camera.position.set(x + dist * 0.72, y + dist * 0.62 + 3.5, z + dist * 0.85);
     this.orbitControls.update();
   }
 
@@ -225,22 +236,22 @@ export class PlayerController {
     let z = nz;
     const playerR = 0.36;
 
-    // 1. Keep player on the island disc
-    if (!isInsideIsland(x, z, 2.2)) {
+    // 1. Keep player on the real exhibition disc
+    if (!isInsideIsland(x, z, 2.5)) {
       const ang = Math.atan2(z, x);
-      const maxR = Math.hypot(x, z) - 0.5;
-      x = Math.cos(ang) * Math.min(maxR, 52);
-      z = Math.sin(ang) * Math.min(maxR, 52);
+      const maxR = Math.min(Math.hypot(x, z) - 0.5, ISLAND_RADIUS - 3.0);
+      x = Math.cos(ang) * maxR;
+      z = Math.sin(ang) * maxR;
     }
 
-    // 2. Keep player out of deep river unless walking across Hemu Bridge!
-    const onBridge = this.ctx.walkableSurfaces.some((s) => s.id === 'hemu_bridge_deck' && s.getHeight(x, z) !== null);
+    // 2. Keep player out of deep river unless walking across any Hemu bridge deck!
+    const onBridge = this.ctx.walkableSurfaces.some((s) => s.id.endsWith('_deck') && s.getHeight(x, z) !== null);
     if (!onBridge && isInsideRiver(x, z)) {
       return [this.position.x, this.position.z];
     }
 
-    // 3. Keep player off steep mountain peaks (y > 9.5m)
-    if (getGroundHeight(x, z) > 9.8) {
+    // 3. Allow climbing up to real Haden Viewpoint (y ≈ 14.05) while staying off outer cliff edge
+    if (getGroundHeight(x, z) > 22.0) {
       return [this.position.x, this.position.z];
     }
 

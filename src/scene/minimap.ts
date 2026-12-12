@@ -1,8 +1,8 @@
-import { ISLAND_RADIUS, riverCenterX } from './terrain';
-import { BRIDGE_Z } from './bridge';
+import { HEMU_GEO, ISLAND_RADIUS, sampleDemHeight } from './terrain';
+import { BUILDING_CATEGORIES, HEMU_BUILDINGS } from '../data/hemu_buildings';
 import { Season } from './types';
 
-export interface MapMarker {
+interface MapPin {
   id: string;
   label: string;
   x: number;
@@ -13,22 +13,13 @@ export interface MapMarker {
   dy?: number;
 }
 
-const LANDMARKS: MapMarker[] = [
-  { id: 'hero1', label: '图瓦老屋', x: -14.5, z: 6.5, color: '#e69d45', poi: 'cabin1_in', dx: 0, dy: -8 },
-  { id: 'hero2', label: '河畔茶屋', x: 24.5, z: 11.5, color: '#5fb2d4', poi: 'cabin2_in', dx: 4, dy: -8 },
-  { id: 'bridge', label: '禾木老桥', x: riverCenterX(BRIDGE_Z), z: BRIDGE_Z, color: '#f2c166', poi: 'bridge', dx: 0, dy: 14 },
-  { id: 'bonfire', label: '篝火', x: -5.5, z: 14.5, color: '#ff6d2b', poi: 'bonfire', dx: -4, dy: 14 },
-  { id: 'horses', label: '雪地马厩', x: -24.0, z: 3.5, color: '#d4b483', poi: 'cabin1', dx: -10, dy: 14 },
-  { id: 'view', label: '哈登观景台', x: -28.0, z: -18.0, color: '#8ad49e', poi: 'viewpoint', dx: 6, dy: -8 },
-];
-
-const STD_CABINS: Array<[number, number]> = [
-  [-24.5, 21.0],
-  [-11.0, 25.5],
-  [-12.0, -9.5],
-  [2.5, -17.5],
-  [18.5, -6.5],
-  [28.5, 24.5],
+const KEY_PINS: MapPin[] = [
+  { id: 'HM-E-02', label: '哈登观景台', x: -16.92, z: -47.59, color: '#38bdf8', poi: 'viewpoint', dx: 6, dy: -8 },
+  { id: 'HM-E-01', label: '禾木桥', x: -10.84, z: 17.71, color: '#f2c166', poi: 'bridge', dx: -16, dy: -6 },
+  { id: 'HM-C-01', label: '河畔茶屋', x: 12.6, z: 12.8, color: '#f472b6', poi: 'cabin2_in', dx: 12, dy: -7 },
+  { id: 'HM-A-01', label: '图瓦老屋', x: 9.5, z: 29.8, color: '#e69d45', poi: 'cabin1_in', dx: 0, dy: 14 },
+  { id: 'HM-B-01', label: '民宿区', x: 41.8, z: 20.2, color: '#60a5fa', poi: 'building:HM-B-01', dx: 2, dy: -8 },
+  { id: 'HM-D-01', label: '马厩', x: -25.8, z: 7.2, color: '#a3e635', poi: 'building:HM-D-01', dx: -12, dy: -7 },
 ];
 
 export class VillageMinimap {
@@ -50,15 +41,13 @@ export class VillageMinimap {
       const wx = this.pxToWorld(px);
       const wz = this.pxToWorld(py);
 
-      // Snap to nearest landmark if clicked close to one
-      for (const lm of LANDMARKS) {
-        if (Math.hypot(wx - lm.x, wz - lm.z) < 7.5 && lm.poi) {
+      for (const lm of KEY_PINS) {
+        if (Math.hypot(wx - lm.x, wz - lm.z) < 9.5 && lm.poi) {
           onTeleport(lm.poi);
           return;
         }
       }
-      // Otherwise teleport to clicked walkable coordinate inside island
-      if (Math.hypot(wx, wz) < ISLAND_RADIUS - 5 && wz > -24) {
+      if (Math.hypot(wx, wz) < ISLAND_RADIUS - 6) {
         onTeleport('custom', wx, wz);
       }
     });
@@ -77,85 +66,96 @@ export class VillageMinimap {
     const S = this.size;
     ctx.clearRect(0, 0, S, S);
 
-    // 1. Island Disc Base
+    // 1. Circular Exhibition Disc Base
     const baseFill: Record<Season, string> = {
       winter: '#dce8f2',
       autumn: '#b99c5e',
       spring: '#7fb364',
       summer: '#5e944d',
     };
+    ctx.save();
     ctx.beginPath();
     ctx.arc(S * 0.5, S * 0.5, S * 0.44, 0, Math.PI * 2);
     ctx.fillStyle = baseFill[season];
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+    ctx.clip();
 
-    // 2. Northern Altay Twin Mountain Peaks Contour
-    ctx.fillStyle = 'rgba(46, 82, 62, 0.42)';
-    ctx.beginPath();
-    ctx.ellipse(this.worldToPx(-20), this.worldToPx(-37), 20, 11, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(this.worldToPx(20), this.worldToPx(-38), 21, 12, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.font = '600 8.5px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('阿勒泰雪山', S * 0.5, this.worldToPx(-41));
-
-    // 3. Winding Hemu River
-    ctx.beginPath();
-    for (let z = -26; z <= 52; z += 4) {
-      const x = riverCenterX(z);
-      const px = this.worldToPx(x);
-      const py = this.worldToPx(z);
-      if (z === -26) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.strokeStyle = season === 'winter' ? '#7ac6df' : '#3296a8';
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // 4. Village Main Street & Bridge Cross-Road
-    ctx.strokeStyle = 'rgba(84, 96, 108, 0.52)';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    for (let z = -20; z <= 38; z += 4) {
-      const mx = -10.2 + Math.sin(z * 0.065) * 3.8;
-      if (z === -20) ctx.moveTo(this.worldToPx(mx), this.worldToPx(z));
-      else ctx.lineTo(this.worldToPx(mx), this.worldToPx(z));
-    }
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(this.worldToPx(-18), this.worldToPx(BRIDGE_Z));
-    ctx.lineTo(this.worldToPx(25), this.worldToPx(BRIDGE_Z + 1.5));
-    ctx.stroke();
-
-    // 5. Standard Cabins
-    ctx.fillStyle = '#7d4d2a';
-    for (const [cx, cz] of STD_CABINS) {
-      ctx.fillRect(this.worldToPx(cx) - 3, this.worldToPx(cz) - 2.5, 6, 5);
+    // 2. Real Copernicus DEM High-Ground Ridge Shading (NW/N slopes above +4.5 units)
+    ctx.fillStyle = 'rgba(46, 82, 62, 0.28)';
+    for (let z = -72; z <= 72; z += 6) {
+      for (let x = -72; x <= 72; x += 6) {
+        const h = sampleDemHeight(x, z);
+        if (h > 4.8) {
+          const alpha = Math.min(0.45, (h - 4.8) * 0.032);
+          ctx.fillStyle = `rgba(42, 76, 58, ${alpha.toFixed(2)})`;
+          ctx.fillRect(this.worldToPx(x) - 3.5, this.worldToPx(z) - 3.5, 7, 7);
+        }
+      }
     }
 
-    // 6. Interactive Landmark Pins + Clean Non-Overlapping Labels
-    for (const lm of LANDMARKS) {
-      const px = this.worldToPx(lm.x);
-      const py = this.worldToPx(lm.z);
+    // 3. Real OSM Hemu River (Main + Western Braided Channel)
+    const drawPoly = (pts: number[][], stroke: string, width: number) => {
+      if (pts.length < 2) return;
       ctx.beginPath();
-      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
-      ctx.fillStyle = lm.color;
+      pts.forEach(([x, z], idx) => {
+        const px = this.worldToPx(x);
+        const py = this.worldToPx(z);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    };
+    const riverColor = season === 'winter' ? '#6fc0da' : '#2f93a8';
+    drawPoly(HEMU_GEO.river.main, riverColor, 6.2);
+    drawPoly(HEMU_GEO.river.branch, riverColor, 3.2);
+
+    // 4. Real OSM Main Roads & Footpaths
+    for (const r of HEMU_GEO.roads.main) {
+      drawPoly(r.pts, 'rgba(72, 84, 96, 0.55)', 1.7);
+    }
+    for (const bw of HEMU_GEO.roads.boardwalk) {
+      drawPoly(bw.pts, 'rgba(138, 92, 46, 0.65)', 1.2);
+    }
+
+    // 5. Real OSM Context Cabins (subtle dark timber dots showing actual Old Village fabric)
+    ctx.fillStyle = 'rgba(110, 68, 38, 0.52)';
+    for (const b of HEMU_GEO.contextBuildings) {
+      ctx.fillRect(this.worldToPx(b.x) - 1.5, this.worldToPx(b.z) - 1.5, 3, 3);
+    }
+
+    // 6. All 25 Five-Category (A–E) Archived Buildings Color-Coded
+    for (const b of HEMU_BUILDINGS) {
+      const px = this.worldToPx(b.x);
+      const py = this.worldToPx(b.z);
+      ctx.beginPath();
+      ctx.arc(px, py, 2.7, 0, Math.PI * 2);
+      ctx.fillStyle = BUILDING_CATEGORIES[b.category].color;
       ctx.fill();
       ctx.strokeStyle = '#141e26';
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 0.7;
       ctx.stroke();
+    }
 
-      ctx.fillStyle = '#101d28';
+    // 7. Key Landmark Labels
+    ctx.textAlign = 'center';
+    for (const lm of KEY_PINS) {
+      const px = this.worldToPx(lm.x);
+      const py = this.worldToPx(lm.z);
+      ctx.fillStyle = '#0e1922';
       ctx.font = '700 8px sans-serif';
       ctx.fillText(lm.label, px + (lm.dx || 0), py + (lm.dy || -7));
     }
 
-    // 7. Live Player Arrow
+    // North Compass Badge
+    ctx.fillStyle = 'rgba(16, 29, 40, 0.72)';
+    ctx.font = '700 8px sans-serif';
+    ctx.fillText('N ↑', S * 0.5, 22);
+
+    // 8. Live Player Arrow
     const ppx = this.worldToPx(playerX);
     const ppy = this.worldToPx(playerZ);
     ctx.save();
@@ -163,15 +163,24 @@ export class VillageMinimap {
     ctx.rotate(-playerYaw + Math.PI);
     ctx.fillStyle = '#d93829';
     ctx.beginPath();
-    ctx.moveTo(0, -6);
-    ctx.lineTo(4, 4);
-    ctx.lineTo(0, 2);
-    ctx.lineTo(-4, 4);
+    ctx.moveTo(0, -5.5);
+    ctx.lineTo(3.8, 3.8);
+    ctx.lineTo(0, 1.8);
+    ctx.lineTo(-3.8, 3.8);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.1;
+    ctx.lineWidth = 1.0;
     ctx.stroke();
     ctx.restore();
+
+    ctx.restore();
+
+    // Outer Exhibition Disc Ring Border
+    ctx.beginPath();
+    ctx.arc(S * 0.5, S * 0.5, S * 0.44, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
 }

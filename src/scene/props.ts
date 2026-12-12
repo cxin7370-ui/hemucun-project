@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { TextureBundle } from './textures';
-import { getGroundHeight, isInsideIsland, isInsideRiver, riverCenterX } from './terrain';
+import {
+  distanceToNearestRoad,
+  getGroundHeight,
+  getRiverQuery,
+  HEMU_GEO,
+  isInsideIsland,
+  isInsideRiver,
+} from './terrain';
 import { Season, TimeOfDay, WorldContext } from './types';
+import { HEMU_BUILDINGS } from '../data/hemu_buildings';
 
 function hash(n: number): number {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -210,30 +218,58 @@ function buildStylizedHorse(
   return horse;
 }
 
-/** Builds the fenced horse paddock with water trough & haystacks (H2 pick!) */
+/** Builds the fenced horse paddock + open timber livestock shelter with water trough & haystacks (HM-D-01) */
 function buildHorsePaddock(ctx: WorldContext, tex: TextureBundle) {
   const group = new THREE.Group();
-  group.name = 'HorsePaddockH2';
+  group.name = 'HM-D-01';
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
+  const plankMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.82 });
   const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
 
-  // Fenced paddock right beside Hero Cabin 1 (West Bank: x ∈ [-28.5, -19.5], z ∈ [-1.5, 7.5])
-  const x0 = -28.5,
-    x1 = -19.5,
-    z0 = -1.5,
-    z1 = 7.5;
+  // Fenced paddock right beside NW bridgehead 馬队售票处 (x ∈ [-29.8, -21.8], z ∈ [4.2, 10.2])
+  const x0 = -29.8,
+    x1 = -21.8,
+    z0 = 4.2,
+    z1 = 10.2;
   addFenceSegment(group, ctx, logMat, snowMat, x0, z0, x1, z0);
-  addFenceSegment(group, ctx, logMat, snowMat, x1, z0, x1, z1 - 2.2); // leave open gate gap on east side!
+  addFenceSegment(group, ctx, logMat, snowMat, x1, z0, x1, z1 - 2.2); // open gate on east side
   addFenceSegment(group, ctx, logMat, snowMat, x0, z1, x1, z1);
   addFenceSegment(group, ctx, logMat, snowMat, x0, z0, x0, z1);
 
-  // Carved wooden water trough (饮水槽 H2!)
-  const tx = -22.2,
-    tz = 2.2;
+  // Open-front sloped-roof timber livestock shelter along north fence edge (D 类附属建筑特征!)
+  const shX = -26.2;
+  const shZ = 5.4;
+  const shY = getGroundHeight(shX, shZ);
+  const shelter = new THREE.Group();
+  shelter.position.set(shX, shY, shZ);
+  const backW = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 0.24), logMat);
+  backW.position.set(0, 1.05, -1.05);
+  backW.castShadow = true;
+  shelter.add(backW);
+  for (const sx of [-2.1, 2.1]) {
+    const sideW = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.0, 2.1), logMat);
+    sideW.position.set(sx, 0.96, 0);
+    sideW.castShadow = true;
+    shelter.add(sideW);
+  }
+  const sRoof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.16, 2.6), plankMat);
+  sRoof.position.set(0, 2.22, 0.08);
+  sRoof.rotation.x = 0.18;
+  sRoof.castShadow = true;
+  const sSnow = new THREE.Mesh(new THREE.BoxGeometry(4.7, 0.16, 2.5), snowMat);
+  sSnow.position.set(0, 2.35, 0.08);
+  sSnow.rotation.x = 0.18;
+  shelter.add(sRoof, sSnow);
+  ctx.snowMeshes.push(sSnow);
+  group.add(shelter);
+
+  // Carved wooden water trough (饮水槽)
+  const tx = -23.4,
+    tz = 6.2;
   const ty = getGroundHeight(tx, tz);
   const trough = new THREE.Group();
   trough.position.set(tx, ty, tz);
-  trough.rotation.y = 0.25;
+  trough.rotation.y = 0.28;
   const outer = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.56, 0.72), logMat);
   outer.position.y = 0.28;
   outer.castShadow = true;
@@ -249,16 +285,16 @@ function buildHorsePaddock(ctx: WorldContext, tex: TextureBundle) {
   // Golden Haystacks with winter snow cap inside paddock corner
   const hayMat = new THREE.MeshStandardMaterial({ color: '#d4a84f', roughness: 0.95 });
   for (const [hx, hz, hs] of [
-    [-26.4, 0.6, 1.0],
-    [-26.8, 2.7, 0.8],
+    [-28.2, 8.6, 0.95],
+    [-27.4, 9.2, 0.72],
   ]) {
     const hy = getGroundHeight(hx, hz);
-    const hay = new THREE.Mesh(new THREE.ConeGeometry(1.05 * hs, 1.45 * hs, 9), hayMat);
-    hay.position.set(hx, hy + 0.7 * hs, hz);
+    const hay = new THREE.Mesh(new THREE.ConeGeometry(1.0 * hs, 1.4 * hs, 9), hayMat);
+    hay.position.set(hx, hy + 0.68 * hs, hz);
     hay.castShadow = true;
     group.add(hay);
-    const hSnow = new THREE.Mesh(new THREE.ConeGeometry(0.95 * hs, 0.65 * hs, 9), snowMat);
-    hSnow.position.set(hx, hy + 1.15 * hs, hz);
+    const hSnow = new THREE.Mesh(new THREE.ConeGeometry(0.9 * hs, 0.62 * hs, 9), snowMat);
+    hSnow.position.set(hx, hy + 1.12 * hs, hz);
     group.add(hSnow);
     ctx.snowMeshes.push(hSnow);
   }
@@ -267,8 +303,8 @@ function buildHorsePaddock(ctx: WorldContext, tex: TextureBundle) {
   group.add(
     buildStylizedHorse(ctx, {
       id: 'horse_white',
-      x: -23.8,
-      z: 3.1,
+      x: -24.4,
+      z: 7.9,
       rotY: 1.15,
       coatColor: '#ebe6dc',
       maneColor: '#cfc5b4',
@@ -278,8 +314,8 @@ function buildHorsePaddock(ctx: WorldContext, tex: TextureBundle) {
   group.add(
     buildStylizedHorse(ctx, {
       id: 'horse_chestnut',
-      x: -25.2,
-      z: 5.2,
+      x: -26.2,
+      z: 8.1,
       rotY: 0.45,
       coatColor: '#7a4526',
       maneColor: '#2e1a0e',
@@ -290,14 +326,14 @@ function buildHorsePaddock(ctx: WorldContext, tex: TextureBundle) {
   ctx.scene.add(group);
 }
 
-/** Builds the Village Courtyard Snow Bonfire & 4 Log Benches (F1 + F2 + F3 pick!) */
+/** Builds the Village Courtyard Snow Bonfire & 4 Log Benches (HM-D-05 · 示意) */
 function buildCourtyardBonfire(ctx: WorldContext, tex: TextureBundle) {
-  const bx = -5.5;
-  const bz = 14.5;
+  const bx = 1.5;
+  const bz = 31.2;
   const by = getGroundHeight(bx, bz);
 
   const group = new THREE.Group();
-  group.name = 'SnowBonfirePlaza';
+  group.name = 'HM-D-05';
   group.position.set(bx, by, bz);
 
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
@@ -468,20 +504,19 @@ function buildCourtyardBonfire(ctx: WorldContext, tex: TextureBundle) {
   ctx.scene.add(group);
 }
 
-/** Builds parked wooden horse sleigh (H5) near Hemu Bridge */
+/** Builds parked wooden horse sleigh (H5) near NW bridgehead horse station */
 function buildWoodenSleigh(ctx: WorldContext, tex: TextureBundle) {
-  const sx = -4.2,
-    sz = 1.6;
+  const sx = -20.5,
+    sz = 8.8;
   const sy = getGroundHeight(sx, sz);
   const sleigh = new THREE.Group();
   sleigh.position.set(sx, sy, sz);
-  sleigh.rotation.y = 0.65;
+  sleigh.rotation.y = 0.85;
 
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.8 });
   const plankMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.78 });
   const rugMat = new THREE.MeshStandardMaterial({ map: tex.shyrdakRug, roughness: 0.9 });
 
-  // Twin curved wooden runners
   for (const side of [-0.52, 0.52]) {
     const runner = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 2.5), logMat);
     runner.position.set(side, 0.08, 0);
@@ -496,7 +531,6 @@ function buildWoodenSleigh(ctx: WorldContext, tex: TextureBundle) {
       sleigh.add(strut);
     }
   }
-  // Slatted timber bed + backrest + ethnic blanket seat
   const bed = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.12, 2.05), plankMat);
   bed.position.set(0, 0.42, -0.08);
   bed.castShadow = true;
@@ -514,9 +548,9 @@ function buildWoodenSleigh(ctx: WorldContext, tex: TextureBundle) {
     getLabel: () => '查看风物 · 禾木冬季马拉爬犁',
     onInteract: () => {
       ctx.showInfoCard(
-        '冬季民俗',
+        '冬季民俗 · D 类附属设施',
         '马拉爬犁（雪橇）',
-        '禾木冬季积雪深达一米，马拉爬犁是图瓦人祖辈沿用的雪地交通工具。爬犁铺上厚实的花毡羊皮褥，铃声清脆穿行于白桦林与木屋巷陌之间。'
+        '禾木冬季积雪深达一米，马拉爬犁是当地传统的雪地交通工具，停泊于禾木桥北马队集合区旁，铺有花毡褥垫穿行于白桦林与雪原之间。'
       );
     },
   });
@@ -524,100 +558,100 @@ function buildWoodenSleigh(ctx: WorldContext, tex: TextureBundle) {
   ctx.scene.add(sleigh);
 }
 
-/** Builds Haden Viewpoint Overlook Deck & Bench on NW Hill (x=-28, z=-18) */
+/** Builds Haden Viewpoint Overlook Deck & Pavilion at its REAL OSM & Copernicus DEM ridge coordinates (-16.92, -47.59, 1184.6m) */
 function buildHadenViewpoint(ctx: WorldContext, tex: TextureBundle) {
-  const vx = -28,
-    vz = -18;
+  const lm = HEMU_GEO.landmarks.hadenViewpoint;
+  const vx = lm.x;
+  const vz = lm.z;
   const vy = getGroundHeight(vx, vz);
   const deck = new THREE.Group();
+  deck.name = 'HM-E-02';
   deck.position.set(vx, vy, vz);
-  deck.rotation.y = 0.72;
+  // Face Southeast toward Hemu River, Hemu Bridge & Old Village core!
+  deck.rotation.y = 0.42;
 
   const plankMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.82 });
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
   const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
 
-  const plat = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.24, 4.2), plankMat);
-  plat.position.y = 0.25;
+  const plat = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.26, 4.4), plankMat);
+  plat.position.y = 0.28;
   plat.castShadow = true;
   plat.receiveShadow = true;
   deck.add(plat);
 
-  // Stilts underneath for hillside fit
-  for (const sx of [-2.5, 2.5]) {
-    for (const sz of [-1.8, 1.8]) {
-      const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.2, 7), logMat);
-      stilt.position.set(sx, -0.8, sz);
+  // Tall hillside stilts anchored cleanly into the real 1184.6m slope
+  for (const sx of [-2.6, 2.6]) {
+    for (const sz of [-1.9, 1.9]) {
+      const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 3.6, 7), logMat);
+      stilt.position.set(sx, -1.5, sz);
       deck.add(stilt);
     }
   }
 
   // Front overlook railing facing SE toward entire Hemu Village
-  const railZ = 2.0;
+  const railZ = 2.1;
   for (let i = 0; i <= 4; i++) {
-    const px = -2.6 + i * 1.3;
+    const px = -2.8 + i * 1.4;
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.05, 0.12), logMat);
-    post.position.set(px, 0.85, railZ);
+    post.position.set(px, 0.88, railZ);
     deck.add(post);
   }
-  const topRail = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.09, 0.12), logMat);
-  topRail.position.set(0, 1.35, railZ);
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.09, 0.12), logMat);
+  topRail.position.set(0, 1.38, railZ);
   deck.add(topRail);
-  const railSnow = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.08, 0.15), snowMat);
-  railSnow.position.set(0, 1.43, railZ);
+  const railSnow = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.08, 0.15), snowMat);
+  railSnow.position.set(0, 1.46, railZ);
   deck.add(railSnow);
   ctx.snowMeshes.push(railSnow);
 
-  // Viewing bench
-  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.12, 0.52), plankMat);
-  bench.position.set(0, 0.78, 0.45);
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.52), plankMat);
+  bench.position.set(0, 0.8, 0.45);
   bench.castShadow = true;
   deck.add(bench);
 
-  // Rustic Timber Viewing Pavilion Canopy (哈登观景凉亭屋盖)
-  for (const sx of [-2.35, 2.35]) {
-    for (const sz of [-1.55, 1.55]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 2.85, 7), logMat);
-      col.position.set(sx, 1.72, sz);
+  // Rustic Timber Viewing Pavilion Canopy (哈登观景台木亭)
+  for (const sx of [-2.45, 2.45]) {
+    for (const sz of [-1.6, 1.6]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 2.95, 7), logMat);
+      col.position.set(sx, 1.8, sz);
       col.castShadow = true;
       deck.add(col);
     }
   }
-  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(3.85, 1.35, 4), plankMat);
+  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(4.0, 1.4, 4), plankMat);
   pavRoof.rotation.y = Math.PI * 0.25;
-  pavRoof.position.set(0, 3.72, 0);
+  pavRoof.position.set(0, 3.82, 0);
   pavRoof.castShadow = true;
   deck.add(pavRoof);
-  const pavSnow = new THREE.Mesh(new THREE.ConeGeometry(3.92, 0.88, 4), snowMat);
+  const pavSnow = new THREE.Mesh(new THREE.ConeGeometry(4.08, 0.92, 4), snowMat);
   pavSnow.rotation.y = Math.PI * 0.25;
-  pavSnow.position.set(0, 4.02, 0);
+  pavSnow.position.set(0, 4.14, 0);
   deck.add(pavSnow);
   ctx.snowMeshes.push(pavSnow);
 
-  // Walkable surface
   ctx.walkableSurfaces.push({
     id: 'haden_viewpoint_deck',
     getHeight: (x, z) => {
-      if (Math.hypot(x - vx, z - vz) < 3.4) {
-        return Math.max(vy + 0.38, getGroundHeight(x, z));
+      if (Math.hypot(x - vx, z - vz) < 3.6) {
+        return Math.max(vy + 0.42, getGroundHeight(x, z));
       }
       return null;
     },
   });
 
-  // X3: Sit on Haden Viewpoint Bench overlooking whole village
   ctx.interactables.push({
     id: 'haden_sit',
     position: new THREE.Vector3(vx, vy + 1.1, vz),
-    radius: 3.0,
-    getLabel: () => '在哈登观景台落座俯瞰全村',
+    radius: 3.4,
+    getLabel: () => '在哈登观景台（1184.6m）落座俯瞰全村',
     onInteract: () => {
       ctx.enterSeat({
         id: 'haden_seat',
-        label: '正在哈登观景台俯瞰禾木村全景',
-        seatPos: new THREE.Vector3(vx + 0.4, vy + 1.65, vz + 0.4),
-        lookAt: new THREE.Vector3(2, 2.5, 8),
-        exitPos: new THREE.Vector3(vx + 2.2, vy + 0.3, vz + 2.2),
+        label: '正在哈登观景台（真实海拔 1184.6m）俯瞰禾木村全景',
+        seatPos: new THREE.Vector3(vx + 0.5, vy + 1.72, vz + 0.8),
+        lookAt: new THREE.Vector3(12, 1.2, 24),
+        exitPos: new THREE.Vector3(vx + 1.2, vy + 0.4, vz + 2.4),
       });
     },
   });
@@ -625,54 +659,92 @@ function buildHadenViewpoint(ctx: WorldContext, tex: TextureBundle) {
   ctx.scene.add(deck);
 }
 
-/** Builds Hemu River Scenic Wooden Boardwalk (禾木沿河木栈道) along the west bank */
+/** Builds Hemu River Scenic Wooden Boardwalk directly along real OSM riverbank footway using InstancedMesh */
 function buildRiverBoardwalk(ctx: WorldContext, tex: TextureBundle) {
   const group = new THREE.Group();
-  group.name = 'HemuRiverBoardwalk';
+  group.name = 'HM-E-03_Boardwalk';
   const plankMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.84 });
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.86 });
   const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
 
-  // Runs along west riverbank from z = -14 south to z = 26 (skipping the bridge junction z ∈ [5.5, 10.5])
-  const segments: Array<[number, number]> = [
-    [-13, 5.2],
-    [10.8, 25.5],
-  ];
-  for (const [zStart, zEnd] of segments) {
-    const steps = Math.round((zEnd - zStart) / 1.15);
-    for (let i = 0; i < steps; i++) {
-      const z = zStart + (i + 0.5) * ((zEnd - zStart) / steps);
-      const rx = riverCenterX(z) - 5.45;
-      const ry = getGroundHeight(rx, z);
-      const nextZ = z + 0.8;
-      const nextX = riverCenterX(nextZ) - 5.45;
-      const angle = Math.atan2(nextX - rx, nextZ - z);
+  const bwWay = HEMU_GEO.roads.boardwalk.find((b) => b.osmId === '1467196280') ?? HEMU_GEO.roads.boardwalk[0];
+  if (!bwWay) return;
 
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 1.02), plankMat);
-      plank.position.set(rx, ry + 0.16, z);
-      plank.rotation.y = angle;
-      plank.castShadow = true;
-      plank.receiveShadow = true;
-      group.add(plank);
+  const pts = bwWay.pts as Array<[number, number]>;
+  const mb = HEMU_GEO.bridge.main.center;
+  const fb = HEMU_GEO.bridge.foot?.center;
 
-      // Riverside safety railing post every 2 steps
-      if (i % 2 === 0) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.96, 6), logMat);
-        post.position.set(rx + 0.78, ry + 0.56, z);
-        post.castShadow = true;
-        group.add(post);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), snowMat);
-        cap.scale.set(1.1, 0.5, 1.1);
-        cap.position.set(rx + 0.78, ry + 1.06, z);
-        group.add(cap);
-        ctx.snowMeshes.push(cap);
+  const planks: Array<{ x: number; y: number; z: number; ang: number }> = [];
+  const posts: Array<{ x: number; y: number; z: number }> = [];
+
+  let postCounter = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, z0] = pts[i];
+    const [x1, z1] = pts[i + 1];
+    const segLen = Math.hypot(x1 - x0, z1 - z0);
+    const steps = Math.max(1, Math.round(segLen / 1.45));
+    const ang = Math.atan2(x1 - x0, z1 - z0);
+    const nx = -(z1 - z0) / (segLen || 1);
+    const nz = (x1 - x0) / (segLen || 1);
+
+    for (let s = 0; s < steps; s++) {
+      const t = (s + 0.5) / steps;
+      const px = x0 + (x1 - x0) * t;
+      const pz = z0 + (z1 - z0) * t;
+      if (!isInsideIsland(px, pz, 4.0)) continue;
+      if (Math.hypot(px - mb[0], pz - mb[1]) < 4.5) continue;
+      if (fb && Math.hypot(px - fb[0], pz - fb[1]) < 3.6) continue;
+      if (isInsideRiver(px, pz)) continue;
+
+      const py = getGroundHeight(px, pz);
+      planks.push({ x: px, y: py + 0.15, z: pz, ang });
+
+      if (postCounter % 3 === 0) {
+        posts.push({ x: px + nx * 0.72, y: py, z: pz + nz * 0.72 });
       }
+      postCounter++;
     }
   }
+
+  const dummy = new THREE.Object3D();
+  if (planks.length > 0) {
+    const plankInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.12, 1.22), plankMat, planks.length);
+    plankInst.receiveShadow = true;
+    planks.forEach((p, idx) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.rotation.set(0, p.ang, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      plankInst.setMatrixAt(idx, dummy.matrix);
+    });
+    plankInst.instanceMatrix.needsUpdate = true;
+    group.add(plankInst);
+  }
+  if (posts.length > 0) {
+    const postInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.92, 6), logMat, posts.length);
+    const capInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 5), snowMat, posts.length);
+    posts.forEach((p, idx) => {
+      dummy.position.set(p.x, p.y + 0.54, p.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      postInst.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(p.x, p.y + 1.02, p.z);
+      dummy.scale.set(1.1, 0.5, 1.1);
+      dummy.updateMatrix();
+      capInst.setMatrixAt(idx, dummy.matrix);
+    });
+    postInst.instanceMatrix.needsUpdate = true;
+    capInst.instanceMatrix.needsUpdate = true;
+    ctx.snowMeshes.push(capInst);
+    group.add(postInst, capInst);
+  }
+
   ctx.scene.add(group);
 }
 
-/** Builds Rustic Wooden Direction Signposts (禾木风物指路牌) at Main Street & Bridge Plaza */
+/** Builds Rustic Wooden Direction Signposts at real Hemu Bridge & Haden Trailhead junctions */
 function buildVillageSignposts(ctx: WorldContext, tex: TextureBundle) {
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
   const signMat = new THREE.MeshStandardMaterial({ map: tex.plankWood, roughness: 0.78 });
@@ -680,16 +752,16 @@ function buildVillageSignposts(ctx: WorldContext, tex: TextureBundle) {
 
   const posts: Array<{ x: number; z: number; title: string; body: string }> = [
     {
-      x: -7.4,
-      z: 9.8,
-      title: '禾木桥头路标',
-      body: '向东过禾木老木桥 → 东岸白桦林与河畔茶屋；向西沿主街 → 百年图瓦火炉老屋与雪地马厩；向南 → 篝火广场；向西北登山步道 → 哈登观景台。',
+      x: -7.6,
+      z: 21.4,
+      title: '禾木桥东南桥头路标',
+      body: '向东沿美丽峰路 → 游客服务点、图瓦火炉老屋、友谊峰现代民宿群；向东北沿河木栈道 → 河畔茶屋与人行木桥；向西北过禾木老桥 → 马队售票处与哈登观景台登山步道。',
     },
     {
-      x: -17.5,
-      z: -6.5,
-      title: '哈登观景台登山口',
-      body: '沿西北缓坡步道向上行进即可抵达哈登观景台凉亭，清晨在此可俯瞰整个禾木村的炊烟晨雾与北侧阿勒泰雪山。',
+      x: -14.8,
+      z: 10.6,
+      title: '哈登观景台登山口路标',
+      body: '沿西北山坡步道向上攀升约 98 米，即可抵达真实海拔 1184.6 米的哈登观景台覆雪木亭，俯瞰整条禾木河谷与老村木屋群。',
     },
   ];
 
@@ -709,29 +781,27 @@ function buildVillageSignposts(ctx: WorldContext, tex: TextureBundle) {
     g.add(cap);
     ctx.snowMeshes.push(cap);
 
-    // Three staggered wooden arrow boards
     const angles = [0.2, -1.35, 2.1];
     angles.forEach((ang, idx) => {
       const board = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.2, 0.06), signMat);
       board.position.set(Math.cos(ang) * 0.34, 1.98 - idx * 0.28, Math.sin(ang) * 0.34);
       board.rotation.y = -ang;
-      board.castShadow = true;
       g.add(board);
     });
 
     ctx.interactables.push({
       id: `sign_${Math.round(sp.x)}_${Math.round(sp.z)}`,
       position: new THREE.Vector3(sp.x, sy + 1.3, sp.z),
-      radius: 2.6,
+      radius: 2.8,
       getLabel: () => `查看路标 · ${sp.title}`,
-      onInteract: () => ctx.showInfoCard('村落导览', sp.title, sp.body),
+      onInteract: () => ctx.showInfoCard('E 类 · 公共导览路标', sp.title, sp.body),
     });
 
     ctx.scene.add(g);
   }
 }
 
-/** Builds warm wooden village lamp posts along roads & bridgehead */
+/** Builds warm wooden village lamp posts along real Meilifeng Road, Youyifeng Road & bridgehead */
 function buildLampPosts(ctx: WorldContext, tex: TextureBundle) {
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
   const bulbMat = new THREE.MeshStandardMaterial({
@@ -743,14 +813,15 @@ function buildLampPosts(ctx: WorldContext, tex: TextureBundle) {
   ctx.windowGlowMaterials.push(bulbMat);
 
   const spots: Array<[number, number]> = [
-    [-8.8, 10.2],
-    [-9.5, 19.5],
-    [11.2, 11.2],
-    [13.5, 2.2],
-    [-8.5, -2.5],
-    [15.8, 18.5],
+    [-7.5, 19.2],
+    [-14.2, 14.2],
+    [1.8, 22.5],
+    [11.8, 22.2],
+    [22.4, 22.4],
+    [34.2, 20.6],
+    [8.2, 12.2],
+    [12.4, 33.4],
   ];
-  const lampLights: THREE.PointLight[] = [];
 
   for (const [lx, lz] of spots) {
     const ly = getGroundHeight(lx, lz);
@@ -758,31 +829,24 @@ function buildLampPosts(ctx: WorldContext, tex: TextureBundle) {
     g.position.set(lx, ly, lz);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 3.1, 7), logMat);
     post.position.y = 1.55;
-    post.castShadow = true;
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 0.08), logMat);
     arm.position.set(0.28, 2.95, 0);
     const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.26, 6), bulbMat);
     lantern.position.set(0.55, 2.78, 0);
     g.add(post, arm, lantern);
-
-    const pt = new THREE.PointLight('#ffba66', 0, 11, 1.8);
-    pt.position.set(0.55, 2.68, 0);
-    g.add(pt);
-    lampLights.push(pt);
     ctx.scene.add(g);
   }
 
   ctx.timeListeners.push((timeOfDay: TimeOfDay) => {
-    const intensity = timeOfDay === 'night' ? 7.5 : timeOfDay === 'sunset' ? 3.8 : timeOfDay === 'dawn' ? 2.4 : 0;
-    for (const l of lampLights) l.intensity = intensity;
+    bulbMat.emissiveIntensity = timeOfDay === 'night' ? 2.6 : timeOfDay === 'sunset' ? 1.8 : timeOfDay === 'dawn' ? 1.4 : 0.65;
   });
 }
 
 /**
- * Dual Vegetation System:
- * 1. Layered Siberian Spruces (西伯利亚云杉) with independent winter snow-cap layers
- * 2. Altay White Birches (阿勒泰白桦林) with lenticel white bark & 4-season dynamic canopies
- * 3. Spring/Summer Alpine Wildflowers
+ * High-Performance Instanced Dual Vegetation System aligned to real Copernicus DEM slopes & OSM riverbanks:
+ * 1. 118 Layered Siberian Spruces (9 InstancedMeshes total)
+ * 2. 60 Altay White Birches (4 InstancedMeshes total)
+ * 3. 160 Spring/Summer Alpine Wildflowers (1 InstancedMesh)
  */
 function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   const vegGroup = new THREE.Group();
@@ -796,147 +860,175 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   const birchFoliageMat = new THREE.MeshStandardMaterial({ color: '#f0b835', roughness: 0.82, flatShading: true });
   const birchWinterFrostMat = new THREE.MeshStandardMaterial({ color: '#eaf2f8', roughness: 0.86, flatShading: true });
 
-  const birchCanopies: THREE.Object3D[] = [];
-  const birchFrostTwigs: THREE.Object3D[] = [];
+  const keepClearSpots: Array<[number, number, number]> = HEMU_BUILDINGS.map((b) => [
+    b.x,
+    b.z,
+    Math.max(b.W, b.D) * 0.72 + 2.8,
+  ]);
+  for (const cb of HEMU_GEO.contextBuildings) {
+    keepClearSpots.push([cb.x, cb.z, 4.0]);
+  }
 
-  // Avoid placing trees on cabins, bridge, bonfire, paddock, or roads
-  const keepClearSpots: Array<[number, number, number]> = [
-    [-14.5, 6.5, 7.2], // Hero 1
-    [24.5, 11.5, 7.2], // Hero 2 (Tea House cleanly east of Hemu Bridge!)
-    [-24.0, 3.0, 6.5], // Horse paddock
-    [-5.5, 14.5, 5.2], // Bonfire
-    [riverCenterX(8), 8, 8.2], // Bridge + east/west plazas
-    [-28, -18, 4.8], // Viewpoint
-    [-24.5, 21.0, 5.8],
-    [-11.0, 25.5, 5.8],
-    [-12.0, -9.5, 5.6],
-    [2.5, -17.5, 5.8],
-    [18.5, -6.5, 5.6],
-    [28.5, 24.5, 5.8],
-  ];
-
-  const isSpotClear = (x: number, z: number, minEdge = 3.5) => {
+  const isSpotClear = (x: number, z: number, minEdge = 3.2) => {
     if (!isInsideIsland(x, z, minEdge)) return false;
     if (isInsideRiver(x, z)) return false;
+    if (distanceToNearestRoad(x, z) < 2.6) return false;
     for (const [cx, cz, r] of keepClearSpots) {
       if (Math.hypot(x - cx, z - cz) < r) return false;
     }
     return true;
   };
 
-  // 1. Siberian Spruce Trees (framing snow mountain foothills & village rim like user's ref!)
-  const spruceGroup = new THREE.Group();
-  let sprucePlaced = 0;
-  for (let i = 0; i < 240 && sprucePlaced < 88; i++) {
+  const dummy = new THREE.Object3D();
+
+  // 1. Siberian Spruces (Instanced!)
+  const spruces: Array<{ x: number; y: number; z: number; scale: number; ry: number }> = [];
+  for (let i = 0; i < 420 && spruces.length < 118; i++) {
     const angle = hash(i * 1.73) * Math.PI * 2;
-    // Bias more spruces toward northern mountain slopes & outer island ring
-    const isMountain = i < 120;
-    const x = isMountain ? (hash(i * 3.1) - 0.5) * 92 : Math.cos(angle) * (31 + hash(i * 5.7) * 21);
-    const z = isMountain ? -14 - hash(i * 4.3) * 28 : Math.sin(angle) * (31 + hash(i * 6.1) * 21);
+    const isNorthSlope = i < 250;
+    const x = isNorthSlope ? (hash(i * 3.1) - 0.5) * 142 : Math.cos(angle) * (42 + hash(i * 5.7) * 30);
+    const z = isNorthSlope ? -6 - hash(i * 4.3) * 66 : Math.sin(angle) * (42 + hash(i * 6.1) * 30);
     if (!isSpotClear(x, z, 3.0)) continue;
     const y = getGroundHeight(x, z);
-    if (y > 19.5) continue;
-
-    const scale = 0.85 + hash(i * 9.1) * 0.85;
-    const tree = new THREE.Group();
-    tree.position.set(x, y - 0.1, z);
-    tree.rotation.y = hash(i * 2.4) * Math.PI * 2;
-
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.24 * scale, 1.3 * scale, 6), trunkMat);
-    trunk.position.y = 0.65 * scale;
-    trunk.castShadow = true;
-    tree.add(trunk);
-
+    if (y > 16.5) continue;
+    spruces.push({ x, y: y - 0.12, z, scale: 0.82 + hash(i * 9.1) * 0.88, ry: hash(i * 2.4) * Math.PI * 2 });
+  }
+  if (spruces.length > 0) {
+    const N = spruces.length;
+    const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 1.3, 6), trunkMat, N);
     const tiers = [
       { y: 1.9, r: 1.55, h: 2.1 },
       { y: 3.15, r: 1.25, h: 1.9 },
       { y: 4.25, r: 0.92, h: 1.7 },
       { y: 5.15, r: 0.58, h: 1.35 },
     ];
-    for (const t of tiers) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r * scale, t.h * scale, 7), spruceMat);
-      cone.position.y = t.y * scale;
-      cone.castShadow = true;
-      cone.receiveShadow = true;
-      tree.add(cone);
+    const coneInsts = tiers.map((t) => {
+      const m = new THREE.InstancedMesh(new THREE.ConeGeometry(t.r, t.h, 7), spruceMat, N);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    });
+    const snowInsts = tiers.map((t) => {
+      const m = new THREE.InstancedMesh(new THREE.ConeGeometry(t.r * 0.78, t.h * 0.52, 7), snowMat, N);
+      ctx.snowMeshes.push(m);
+      return m;
+    });
 
-      // Independent winter snow cap cone perched on each tier!
-      const sCone = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.78 * scale, t.h * 0.52 * scale, 7), snowMat);
-      sCone.position.y = (t.y + t.h * 0.28) * scale;
-      tree.add(sCone);
-      ctx.snowMeshes.push(sCone);
-    }
+    spruces.forEach((sp, i) => {
+      dummy.position.set(sp.x, sp.y + 0.65 * sp.scale, sp.z);
+      dummy.rotation.set(0, sp.ry, 0);
+      dummy.scale.setScalar(sp.scale);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(i, dummy.matrix);
 
-    spruceGroup.add(tree);
-    sprucePlaced++;
+      tiers.forEach((t, ti) => {
+        dummy.position.set(sp.x, sp.y + t.y * sp.scale, sp.z);
+        dummy.rotation.set(0, sp.ry, 0);
+        dummy.scale.setScalar(sp.scale);
+        dummy.updateMatrix();
+        coneInsts[ti].setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(sp.x, sp.y + (t.y + t.h * 0.28) * sp.scale, sp.z);
+        dummy.updateMatrix();
+        snowInsts[ti].setMatrixAt(i, dummy.matrix);
+      });
+    });
+
+    trunkInst.instanceMatrix.needsUpdate = true;
+    vegGroup.add(trunkInst);
+    coneInsts.forEach((m) => {
+      m.instanceMatrix.needsUpdate = true;
+      vegGroup.add(m);
+    });
+    snowInsts.forEach((m) => {
+      m.instanceMatrix.needsUpdate = true;
+      vegGroup.add(m);
+    });
   }
-  vegGroup.add(spruceGroup);
 
-  // 2. Altay White Birch Groves (clustered along Hemu Riverbanks & East Bank!)
-  let birchPlaced = 0;
-  for (let i = 0; i < 160 && birchPlaced < 42; i++) {
-    const z = -18 + hash(i * 2.91 + 10) * 62;
-    const side = i % 3 === 0 ? -1 : 1;
-    const rx = riverCenterX(z);
-    const x = rx + side * (5.8 + hash(i * 7.13 + 3) * 18.5);
-    if (!isSpotClear(x, z, 4.2)) continue;
+  // 2. Altay White Birches (Instanced!)
+  const riverPts = HEMU_GEO.river.main as Array<[number, number]>;
+  const birchStems: Array<{ x: number; y: number; z: number; h: number; scale: number; lx: number; lz: number }> = [];
+  let birchCount = 0;
+  for (let i = 0; i < 240 && birchCount < 60; i++) {
+    const rIdx = Math.floor(hash(i * 2.91 + 10) * (riverPts.length - 1));
+    const [rx0, rz0] = riverPts[rIdx];
+    const [rx1, rz1] = riverPts[Math.min(riverPts.length - 1, rIdx + 1)];
+    const len = Math.hypot(rx1 - rx0, rz1 - rz0) || 1;
+    const nx = -(rz1 - rz0) / len;
+    const nz = (rx1 - rx0) / len;
+    const side = i % 2 === 0 ? 1 : -1;
+    const off = 4.6 + hash(i * 7.13 + 3) * 16.5;
+    const x = rx0 + nx * side * off;
+    const z = rz0 + nz * side * off;
+    if (!isSpotClear(x, z, 3.8)) continue;
+    const rq = getRiverQuery(x, z);
+    if (rq.dist < rq.halfWidth + 2.2) continue;
     const y = getGroundHeight(x, z);
-    if (y > 8.5) continue;
+    if (y > 9.5) continue;
 
     const scale = 0.85 + hash(i * 4.4) * 0.55;
-    const birch = new THREE.Group();
-    birch.position.set(x, y - 0.08, z);
-
-    // Multi-stem slender white trunks (1 or 2 slightly leaning stems!)
     const stems = i % 2 === 0 ? 2 : 1;
     for (let s = 0; s < stems; s++) {
-      const h = (4.8 + hash(i + s * 13) * 2.0) * scale;
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * scale, 0.13 * scale, h, 7), birchBarkMat);
-      const leanX = (s === 0 ? 0.06 : -0.1) * (hash(i + s) + 0.5);
-      const leanZ = (hash(i * 2 + s) - 0.5) * 0.14;
-      trunk.position.set(leanX * h * 0.5, h * 0.5, leanZ * h * 0.5);
-      trunk.rotation.set(leanZ, 0, -leanX);
-      trunk.castShadow = true;
-      birch.add(trunk);
-
-      const topPos = new THREE.Vector3(leanX * h, h, leanZ * h);
-
-      // Leafy 3-season canopy (3 overlapping faceted foliage blobs)
-      const canopy = new THREE.Group();
-      canopy.position.copy(topPos);
-      for (let b = 0; b < 3; b++) {
-        const blob = new THREE.Mesh(new THREE.IcosahedronGeometry((0.95 + b * 0.18) * scale, 1), birchFoliageMat);
-        blob.position.set((b - 1) * 0.45 * scale, (b === 1 ? 0.45 : -0.15) * scale, ((b % 2) - 0.5) * 0.4 * scale);
-        blob.castShadow = true;
-        canopy.add(blob);
-      }
-      birch.add(canopy);
-      birchCanopies.push(canopy);
-
-      // Winter delicate frost-dusted bare twig clusters!
-      const twigs = new THREE.Group();
-      twigs.position.copy(topPos);
-      for (let t = 0; t < 4; t++) {
-        const a = (t / 4) * Math.PI * 2 + s;
-        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.042, 1.35 * scale, 5), birchBarkMat);
-        br.position.set(Math.cos(a) * 0.35 * scale, 0.2 * scale, Math.sin(a) * 0.35 * scale);
-        br.rotation.set(Math.sin(a) * 0.65, 0, -Math.cos(a) * 0.65);
-        twigs.add(br);
-      }
-      const frost = new THREE.Mesh(new THREE.IcosahedronGeometry(0.52 * scale, 0), birchWinterFrostMat);
-      frost.scale.set(1.2, 0.45, 1.2);
-      frost.position.y = 0.35 * scale;
-      twigs.add(frost);
-      birch.add(twigs);
-      birchFrostTwigs.push(twigs);
+      birchStems.push({
+        x,
+        y: y - 0.08,
+        z,
+        h: (4.8 + hash(i + s * 13) * 2.0) * scale,
+        scale,
+        lx: (s === 0 ? 0.06 : -0.1) * (hash(i + s) + 0.5),
+        lz: (hash(i * 2 + s) - 0.5) * 0.14,
+      });
     }
+    birchCount++;
+  }
 
-    vegGroup.add(birch);
-    birchPlaced++;
+  let birchCanopyInst: THREE.InstancedMesh | null = null;
+  let birchFrostInst: THREE.InstancedMesh | null = null;
+  if (birchStems.length > 0) {
+    const S = birchStems.length;
+    const bTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.13, 1, 7), birchBarkMat, S);
+    bTrunkInst.castShadow = true;
+    birchCanopyInst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.12, 1), birchFoliageMat, S * 2);
+    birchCanopyInst.castShadow = true;
+    birchFrostInst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.68, 0), birchWinterFrostMat, S);
+
+    birchStems.forEach((st, idx) => {
+      dummy.position.set(st.x + st.lx * st.h * 0.5, st.y + st.h * 0.5, st.z + st.lz * st.h * 0.5);
+      dummy.rotation.set(st.lz, 0, -st.lx);
+      dummy.scale.set(st.scale, st.h, st.scale);
+      dummy.updateMatrix();
+      bTrunkInst.setMatrixAt(idx, dummy.matrix);
+
+      const tx = st.x + st.lx * st.h;
+      const ty = st.y + st.h;
+      const tz = st.z + st.lz * st.h;
+
+      dummy.position.set(tx, ty + 0.25 * st.scale, tz);
+      dummy.rotation.set(0, idx, 0);
+      dummy.scale.setScalar(st.scale);
+      dummy.updateMatrix();
+      birchCanopyInst!.setMatrixAt(idx * 2, dummy.matrix);
+
+      dummy.position.set(tx + 0.42 * st.scale, ty - 0.1 * st.scale, tz - 0.25 * st.scale);
+      dummy.scale.setScalar(st.scale * 0.85);
+      dummy.updateMatrix();
+      birchCanopyInst!.setMatrixAt(idx * 2 + 1, dummy.matrix);
+
+      dummy.position.set(tx, ty + 0.3 * st.scale, tz);
+      dummy.scale.set(1.25 * st.scale, 0.52 * st.scale, 1.25 * st.scale);
+      dummy.updateMatrix();
+      birchFrostInst!.setMatrixAt(idx, dummy.matrix);
+    });
+
+    bTrunkInst.instanceMatrix.needsUpdate = true;
+    birchCanopyInst.instanceMatrix.needsUpdate = true;
+    birchFrostInst.instanceMatrix.needsUpdate = true;
+    vegGroup.add(bTrunkInst, birchCanopyInst, birchFrostInst);
   }
 
   // 3. Spring & Summer Alpine Wildflower Clusters
-  const flowerCount = 140;
+  const flowerCount = 160;
   const flowerGeo = new THREE.DodecahedronGeometry(0.14, 0);
   const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
   const flowers = new THREE.InstancedMesh(flowerGeo, flowerMat, flowerCount);
@@ -944,13 +1036,13 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   const fColors = [new THREE.Color('#ffd84d'), new THREE.Color('#b68cf0'), new THREE.Color('#ffffff'), new THREE.Color('#ff8fa3')];
   for (let i = 0; i < flowerCount; i++) {
     const a = hash(i * 4.17) * Math.PI * 2;
-    const r = 6 + hash(i * 8.31) * 38;
+    const r = 8 + hash(i * 8.31) * 52;
     const fx = Math.cos(a) * r;
     const fz = Math.sin(a) * r;
-    if (!isSpotClear(fx, fz, 5) || fz < -12) {
+    const fy = getGroundHeight(fx, fz);
+    if (!isSpotClear(fx, fz, 5) || fy > 6.0) {
       fDummy.scale.set(0, 0, 0);
     } else {
-      const fy = getGroundHeight(fx, fz);
       fDummy.position.set(fx, fy + 0.12, fz);
       const s = 0.7 + hash(i * 3.3) * 0.8;
       fDummy.scale.set(s, s * 0.7, s);
@@ -963,7 +1055,6 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
   vegGroup.add(flowers);
 
-  // Dynamic Season Listener for Vegetation!
   const applyVegSeason = (season: Season) => {
     const isWinter = season === 'winter';
     spruceMat.color.set(
@@ -972,8 +1063,8 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     birchFoliageMat.color.set(
       season === 'autumn' ? '#f0ac2b' : season === 'spring' ? '#95cf53' : '#4fa347'
     );
-    for (const c of birchCanopies) c.visible = !isWinter;
-    for (const t of birchFrostTwigs) t.visible = isWinter;
+    if (birchCanopyInst) birchCanopyInst.visible = !isWinter;
+    if (birchFrostInst) birchFrostInst.visible = isWinter;
     flowers.visible = season === 'spring' || season === 'summer';
   };
   applyVegSeason('winter');
@@ -982,18 +1073,17 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   ctx.scene.add(vegGroup);
 }
 
-/** Yard fences enclosing Hero Cabin 1 & Hero Cabin 2 courtyards */
+/** Rustic split-rail wooden courtyard fences framing Hero Cabin 1 & Old Village residential compounds */
 function buildVillageFences(ctx: WorldContext, tex: TextureBundle) {
   const group = new THREE.Group();
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
   const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
 
-  // Rustic wooden yard fence behind/beside Hero Cabin 1
-  addFenceSegment(group, ctx, logMat, snowMat, -19.2, 11.5, -10.5, 11.5);
-  // Rustic wooden fence edging Hero Cabin 2 East Bank yard (cleanly east of bridge plaza!)
-  addFenceSegment(group, ctx, logMat, snowMat, 21.5, 17.5, 30.5, 17.5);
-  addFenceSegment(group, ctx, logMat, snowMat, 30.5, 17.5, 30.5, 5.5);
-  addFenceSegment(group, ctx, logMat, snowMat, 21.5, 5.5, 30.5, 5.5);
+  // Courtyard fence behind/beside HM-A-01 (图瓦火炉老屋 at 9.5, 29.8)
+  addFenceSegment(group, ctx, logMat, snowMat, 5.2, 34.4, 14.4, 34.4);
+  addFenceSegment(group, ctx, logMat, snowMat, 14.4, 34.4, 14.4, 27.6);
+  // Courtyard fence edging HM-C-01 (河畔茶屋 at 12.6, 12.8) rear/east terrace
+  addFenceSegment(group, ctx, logMat, snowMat, 16.5, 9.2, 18.8, 15.8);
 
   ctx.scene.add(group);
 }

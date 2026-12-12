@@ -91,31 +91,31 @@ export function buildAtmosphere(ctx: WorldContext): {
   const sun = new THREE.DirectionalLight('#fff7eb', 2.65);
   sun.position.set(42, 54, 34);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -64;
-  sun.shadow.camera.right = 64;
-  sun.shadow.camera.top = 64;
-  sun.shadow.camera.bottom = -64;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -84;
+  sun.shadow.camera.right = 84;
+  sun.shadow.camera.top = 84;
+  sun.shadow.camera.bottom = -84;
   sun.shadow.camera.near = 10;
-  sun.shadow.camera.far = 165;
+  sun.shadow.camera.far = 210;
   sun.shadow.bias = -0.0006;
   ctx.scene.add(sun);
 
   const hemi = new THREE.HemisphereLight('#d4eaf7', '#5e7a8c', 1.05);
   ctx.scene.add(hemi);
 
-  const fog = new THREE.FogExp2('#467483', 0.0024);
+  const fog = new THREE.FogExp2('#467483', 0.0018);
   ctx.scene.fog = fog;
   ctx.scene.background = new THREE.Color('#467483');
 
   // 1. Weather Particle System (Snowflakes in Winter, Gold Leaves in Autumn, Petals in Spring)
-  const pCount = 900;
+  const pCount = 1050;
   const pPos = new Float32Array(pCount * 3);
   const pSpeed = new Float32Array(pCount);
   for (let i = 0; i < pCount; i++) {
-    pPos[i * 3] = (Math.random() - 0.5) * 115;
-    pPos[i * 3 + 1] = Math.random() * 44;
-    pPos[i * 3 + 2] = (Math.random() - 0.5) * 115;
+    pPos[i * 3] = (Math.random() - 0.5) * 150;
+    pPos[i * 3 + 1] = Math.random() * 48;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 150;
     pSpeed[i] = 1.6 + Math.random() * 2.2;
   }
   const pGeo = new THREE.BufferGeometry();

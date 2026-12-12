@@ -55,15 +55,33 @@
         </div>
       </div>
       <div class="pill-row">
+        <button id="btn-archive-toggle" class="icon-pill" title="快捷键 B">建筑档案</button>
         <button id="btn-map-toggle" class="icon-pill" title="快捷键 M">村落地图</button>
         <button id="btn-help-toggle" class="icon-pill" title="操作说明">操作指南</button>
       </div>
     </aside>
 
+    <!-- 5-Category Building Archive Drawer (B) -->
+    <section id="archive-card" class="archive-card hidden" aria-label="禾木村建筑分类档案">
+      <div class="info-card-header">
+        <span class="info-tag">建筑分类档案（A–E 五类）</span>
+        <button id="btn-close-archive" class="close-btn" aria-label="关闭档案">×</button>
+      </div>
+      <div class="archive-filters" role="group" aria-label="建筑分类筛选">
+        <button class="filter-chip active" data-cat="ALL">全部</button>
+        <button class="filter-chip" data-cat="A"><span class="cat-dot" style="background:#e69d45"></span>A 民居</button>
+        <button class="filter-chip" data-cat="B"><span class="cat-dot" style="background:#60a5fa"></span>B 民宿</button>
+        <button class="filter-chip" data-cat="C"><span class="cat-dot" style="background:#f472b6"></span>C 经营</button>
+        <button class="filter-chip" data-cat="D"><span class="cat-dot" style="background:#a3e635"></span>D 附属</button>
+        <button class="filter-chip" data-cat="E"><span class="cat-dot" style="background:#38bdf8"></span>E 公共</button>
+      </div>
+      <div id="archive-list" class="archive-list"></div>
+    </section>
+
     <!-- Interactive 2D Hemu Village Map Radar (M) -->
     <section id="minimap-card" class="minimap-card hidden" aria-label="禾木村落地图">
       <div class="info-card-header">
-        <span class="info-tag">禾木村地图 · 点击传送</span>
+        <span class="info-tag">禾木村地图（示意图 · 点击传送）</span>
         <button id="btn-close-map" class="close-btn" aria-label="关闭地图">×</button>
       </div>
       <canvas id="minimap-canvas" class="minimap-canvas"></canvas>
@@ -87,7 +105,7 @@
     <!-- Toast Notification -->
     <div id="toast" class="toast hidden"></div>
 
-    <!-- Cultural Discovery Card (X6) -->
+    <!-- Cultural & Building Archive Detail Card -->
     <section id="info-card" class="info-card hidden" aria-live="polite">
       <div class="info-card-header">
         <span id="info-tag" class="info-tag">禾木风物</span>
@@ -95,22 +113,30 @@
       </div>
       <h2 id="info-title" class="info-title">图瓦人木刻楞</h2>
       <p id="info-body" class="info-body"></p>
+      <div id="info-actions" class="info-actions hidden">
+        <button id="btn-info-enter" class="info-enter-btn">推门进入室内</button>
+      </div>
     </section>
 
     <!-- Controls Help Drawer -->
     <section id="help-card" class="help-card hidden">
       <div class="info-card-header">
-        <span class="info-tag">漫游操作指南</span>
+        <span class="info-tag">漫游与建筑档案指南</span>
         <button id="btn-close-help" class="close-btn" aria-label="关闭">×</button>
       </div>
       <ul class="help-list">
         <li><strong>视角切换</strong>：按 <code>1</code> 沙盘鸟瞰 / <code>2</code> 第三人称 / <code>3</code> 第一人称</li>
+        <li><strong>建筑分类</strong>：按 <code>B</code> 打开 A–E 五类建筑档案，点击分类高亮标注，点击条目直达查看</li>
+        <li><strong>真实地形</strong>：圆盘展台切取真实禾木村地形（Copernicus 30m DEM）与 OSM 禾木河/路网/建筑点位</li>
         <li><strong>角色移动</strong>：<code>W A S D</code> 或方向键行走，<code>Shift</code> 轻跑，<code>Space</code> 跳跃</li>
-        <li><strong>镜头环视</strong>：按住鼠标左键拖拽旋转视野；第一人称双击画面可锁定鼠标</li>
-        <li><strong>场景交互</strong>：靠近木屋大门、火炉、篝火、茶屋卡座、雪地马匹或风物点时按 <code>E</code>（或点击提示条）</li>
-        <li><strong>快捷传送</strong>：点击底部景点按钮一键直达禾木桥、木屋室内或哈登观景台</li>
+        <li><strong>场景交互</strong>：靠近大门、火炉、建筑、马匹或观景台按 <code>E</code>（或点击提示条）</li>
       </ul>
     </section>
+
+    <!-- Geographic Schematic & Attribution Notice -->
+    <div class="geo-notice" title="高程：Copernicus DEM GLO-30 (30m) · 河道/路网/建筑点位参考：© OpenStreetMap contributors">
+      示意图，非标准地图 · 地形 Copernicus 30m DEM · 河道/路网 © OSM
+    </div>
 
     <!-- Bottom POI Quick Teleport Bar -->
     <nav class="hud-bottom" aria-label="快捷景点传送">

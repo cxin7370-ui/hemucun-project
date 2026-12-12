@@ -37,6 +37,14 @@ const outPath = path.join(distDir, 'hemu_village_3d.html');
 fs.writeFileSync(outPath, html, 'utf8');
 console.log(`Built standalone HTML: ${outPath} (${fs.statSync(outPath).size} bytes)`);
 
+// Also publish to docs/index.html so GitHub Pages stays in sync on every push
+const docsDir = path.join(rootDir, 'docs');
+fs.mkdirSync(docsDir, { recursive: true });
+const docsIndexPath = path.join(docsDir, 'index.html');
+fs.writeFileSync(docsIndexPath, html, 'utf8');
+fs.writeFileSync(path.join(docsDir, '.nojekyll'), '', 'utf8');
+console.log(`Updated GitHub Pages entry: ${docsIndexPath} (${fs.statSync(docsIndexPath).size} bytes)`);
+
 const mirrorPath = process.env.HEMU_ARTIFACT_HTML;
 if (mirrorPath) {
   fs.mkdirSync(path.dirname(mirrorPath), { recursive: true });

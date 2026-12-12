@@ -3,6 +3,7 @@
 基于 **Three.js + TypeScript + Vite** 构建的新疆阿勒泰禾木村风格化 3D 交互场景，支持离线单文件预览与持续迭代。
 
 - **当前版本**：`v0.2.0`
+- **在线体验地址（GitHub Pages）**：https://cxin7370-ui.github.io/hemucun-project/
 - **默认季节**：冬雪（支持春夏秋冬四季 + 晴昼/晨雾/黄昏/雪夜切换）
 - **离线单文件预览**：[`dist/hemu_village_3d.html`](dist/hemu_village_3d.html)（零外部依赖，下载后可直接用浏览器打开）
 

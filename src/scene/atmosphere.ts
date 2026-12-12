@@ -72,9 +72,9 @@ function getLightingPreset(season: Season, timeOfDay: TimeOfDay): LightingPreset
   return {
     bg: bgBySeason[season],
     fogColor: bgBySeason[season],
-    fogDensity: 0.0024,
+    fogDensity: 0.00045,
     sunColor: season === 'autumn' ? '#ffe0b3' : '#fff7eb',
-    sunIntensity: 2.65,
+    sunIntensity: 2.7,
     sunPos: [42, 54, 34],
     hemiSky: season === 'winter' ? '#d4eaf7' : '#e0f1fa',
     hemiGround: season === 'winter' ? '#5e7a8c' : '#58694c',

@@ -33,9 +33,10 @@ const archiveCardEl = document.getElementById('archive-card')!;
 const archiveToggleBtn = document.getElementById('btn-archive-toggle')!;
 const archiveListEl = document.getElementById('archive-list')!;
 
-// Renderer setup (2048x2048 crisp studio shadows updated on demand for high FPS)
+// Renderer setup (full 2x HiDPI/Retina sharpness + 2048x2048 crisp studio shadows)
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+const targetPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+renderer.setPixelRatio(targetPixelRatio());
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -423,14 +424,17 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Resize handling
+// Resize handling (always preserve crisp HiDPI pixel ratio)
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  if (!isSlowGPU) {
+    renderer.setPixelRatio(targetPixelRatio());
+  }
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Main Animation Loop (full 60-120 FPS on hardware GPU; GPU-friendly pacing on software WebGL)
+// Main Animation Loop (full native 2x HiDPI 60-120 FPS on hardware GPU; software-GL pacing only for SwiftShader/llvmpipe)
 const glCtx = renderer.getContext();
 const glDbg = glCtx.getExtension('WEBGL_debug_renderer_info');
 const glRendererName = String(
@@ -438,7 +442,7 @@ const glRendererName = String(
     glCtx.getParameter(glCtx.RENDERER) ||
     ''
 );
-let isSlowGPU = /swiftshader|llvmpipe|software|subzero/i.test(glRendererName);
+const isSlowGPU = /swiftshader|llvmpipe|software|subzero/i.test(glRendererName);
 if (isSlowGPU) {
   renderer.setPixelRatio(1);
 }
@@ -446,8 +450,6 @@ if (isSlowGPU) {
 const clock = new THREE.Clock();
 let mapFrameTick = 0;
 let shadowFrameTick = 0;
-let prevRafAt = performance.now();
-let smoothedRafMs = 16;
 let frameIndex = 0;
 let slowFramesRemaining = 2;
 let slowTimerId: number | null = null;
@@ -482,15 +484,6 @@ window.addEventListener('resize', () => kickSlowRender(2), { passive: true });
 function animate() {
   rafScheduled = false;
   const t0 = performance.now();
-  if (frameIndex > 0 && !isSlowGPU) {
-    const rawDelta = Math.min(2000, t0 - prevRafAt);
-    smoothedRafMs = smoothedRafMs * 0.65 + rawDelta * 0.35;
-    if (frameIndex >= 2 && smoothedRafMs > 65) {
-      isSlowGPU = true;
-      renderer.setPixelRatio(1);
-    }
-  }
-  prevRafAt = t0;
   frameIndex++;
 
   const dt = Math.min(clock.getDelta(), 0.05);
@@ -545,7 +538,7 @@ function animate() {
       tris: renderer.info.render.triangles,
       progs: renderer.info.programs?.length ?? 0,
       jsMs,
-      rafMs: Math.round(smoothedRafMs),
+      dpr: renderer.getPixelRatio(),
       isSlowGPU,
       gl: glRendererName.slice(0, 64),
     });

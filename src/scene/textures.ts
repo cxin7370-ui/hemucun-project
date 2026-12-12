@@ -14,7 +14,7 @@ function finalizeTex(canvas: HTMLCanvasElement, repeatX = 1, repeatY = 1, isSRGB
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }

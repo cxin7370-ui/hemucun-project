@@ -2,7 +2,7 @@
 
 基于 **Three.js + TypeScript + Vite** 构建的新疆阿勒泰禾木村风格化 3D 交互场景，保留微缩圆盘展台与低多边形雪山视觉风格，同时底座地形、河道、路网与建筑点位均基于真实公开地理数据切块生成。
 
-- **当前版本**：`v0.3.5`（沙盘画质精雕回归 + 真实地理底座 + A–E 五类全精雕建筑 + 12× 合批优化）
+- **当前版本**：`v0.3.6`（2× 高分屏锐度修复 + 沙盘画质精雕 + 真实地理底座 + A–E 五类建筑 + 12× 合批优化）
 - **在线体验地址（GitHub Pages）**：https://cxin7370-ui.github.io/hemucun-project/
 - **离线单文件预览**：[`dist/hemu_village_3d.html`](dist/hemu_village_3d.html)（零外部依赖，下载后可直接用浏览器打开）
 - **地图合规说明**：**示意图，非标准地图**。地形高程源自 Copernicus DEM GLO-30 (30m)，河道、道路与建筑参考源自 © OpenStreetMap contributors，建筑体量按可漫游尺度适度放大示意。

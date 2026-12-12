@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createTextureBundle } from './scene/textures';
-import { buildTerrain, HEMU_GEO } from './scene/terrain';
+import { buildTerrain } from './scene/terrain';
 import { buildHemuBridge, MAIN_BRIDGE_ANGLE, MAIN_BRIDGE_CENTER } from './scene/bridge';
 import { buildAllCabins } from './scene/cabins';
 import { buildPropsAndEnvironment } from './scene/props';
@@ -33,14 +33,15 @@ const archiveCardEl = document.getElementById('archive-card')!;
 const archiveToggleBtn = document.getElementById('btn-archive-toggle')!;
 const archiveListEl = document.getElementById('archive-list')!;
 
-// Renderer setup
+// Renderer setup (2048x2048 crisp studio shadows updated on demand for high FPS)
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.08;
 host.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -104,8 +105,9 @@ const player = new PlayerController(ctx, camera, renderer.domElement, (seat) => 
   }
 });
 
-// Apply initial Winter + Crisp Noon lighting
+// Apply initial Winter + Crisp Noon lighting & bake initial 2048 shadow map
 atmosphere.applyEnv(currentSeason, currentTime);
+renderer.shadowMap.needsUpdate = true;
 
 // HUD Mode Switching
 function syncModeButtons(mode: CameraMode) {
@@ -118,6 +120,7 @@ function syncModeButtons(mode: CameraMode) {
 function setCameraMode(mode: CameraMode) {
   player.setMode(mode);
   syncModeButtons(mode);
+  renderer.shadowMap.needsUpdate = true;
   if (mode === 'first') {
     showToast('第一人称模式 · 拖拽环视 / WASD 移动 / 靠近按 E 交互');
   } else if (mode === 'third') {
@@ -138,6 +141,7 @@ document.querySelectorAll('.mode-btn').forEach((btn) => {
 function setSeason(season: Season) {
   currentSeason = season;
   atmosphere.applyEnv(currentSeason, currentTime);
+  renderer.shadowMap.needsUpdate = true;
   document.querySelectorAll('[data-season]').forEach((btn) => {
     btn.classList.toggle('active', (btn as HTMLElement).dataset.season === season);
   });
@@ -153,6 +157,7 @@ function setSeason(season: Season) {
 function setTimeOfDay(time: TimeOfDay) {
   currentTime = time;
   atmosphere.applyEnv(currentSeason, currentTime);
+  renderer.shadowMap.needsUpdate = true;
   document.querySelectorAll('[data-time]').forEach((btn) => {
     btn.classList.toggle('active', (btn as HTMLElement).dataset.time === time);
   });
@@ -254,6 +259,11 @@ document.getElementById('btn-close-archive')!.addEventListener('click', () => {
   archiveCardEl.classList.add('hidden');
   archiveToggleBtn.classList.remove('active');
   selectedBuildingId = null;
+  activeArchiveCat = 'ALL';
+  document.querySelectorAll('.filter-chip').forEach((c) => {
+    c.classList.toggle('active', (c as HTMLElement).dataset.cat === 'ALL');
+  });
+  cabins.setHighlightedCategory('ALL');
   cabins.setSelectedBuilding(null);
 });
 
@@ -279,6 +289,12 @@ function goToPOI(poi: string) {
 
   switch (poi) {
     case 'overview':
+      selectedBuildingId = null;
+      activeArchiveCat = 'ALL';
+      document.querySelectorAll('.filter-chip').forEach((c) => {
+        c.classList.toggle('active', (c as HTMLElement).dataset.cat === 'ALL');
+      });
+      cabins.setHighlightedCategory('ALL');
       cabins.setSelectedBuilding(null);
       setCameraMode('diorama');
       break;
@@ -316,21 +332,22 @@ function goToPOI(poi: string) {
       break;
     }
     case 'bonfire':
-      player.teleport(-1.2, 34.4, 0.72, player.mode === 'diorama' ? 'third' : player.mode);
+      player.teleport(-1.8, 32.0, 0.72, player.mode === 'diorama' ? 'third' : player.mode);
       syncModeButtons(player.mode);
       showToast('已传送至 · 老村雪地篝火院落（HM-D-05 示意）');
       break;
     case 'viewpoint': {
-      const vp = HEMU_GEO.landmarks.hadenViewpoint;
+      const vp = HEMU_BUILDINGS.find((b) => b.id === 'HM-E-02') ?? { x: -17.5, z: -34.0 };
       // Face SE directly across Hemu River onto Old Village & Hemu Bridge!
-      const yaw = Math.atan2(12 - vp.x, 24 - vp.z);
+      const yaw = Math.atan2(10 - vp.x, 22 - vp.z);
       player.teleport(vp.x + 0.4, vp.z + 0.8, yaw, 'first');
-      player.pitch = -0.18;
+      player.pitch = -0.2;
       syncModeButtons('first');
-      showToast('已登上 · 哈登观景台（真实海拔 1184.6m 俯瞰全村）');
+      showToast('已登上 · 哈登观景台（俯瞰禾木全村与河谷）');
       break;
     }
   }
+  renderer.shadowMap.needsUpdate = true;
 }
 
 document.querySelectorAll('.poi-btn').forEach((btn) => {
@@ -413,12 +430,69 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Main Animation Loop
+// Main Animation Loop (full 60-120 FPS on hardware GPU; GPU-friendly pacing on software WebGL)
+const glCtx = renderer.getContext();
+const glDbg = glCtx.getExtension('WEBGL_debug_renderer_info');
+const glRendererName = String(
+  (glDbg ? glCtx.getParameter(glDbg.UNMASKED_RENDERER_WEBGL) : null) ||
+    glCtx.getParameter(glCtx.RENDERER) ||
+    ''
+);
+let isSlowGPU = /swiftshader|llvmpipe|software|subzero/i.test(glRendererName);
+if (isSlowGPU) {
+  renderer.setPixelRatio(1);
+}
+
 const clock = new THREE.Clock();
 let mapFrameTick = 0;
+let shadowFrameTick = 0;
+let prevRafAt = performance.now();
+let smoothedRafMs = 16;
+let frameIndex = 0;
+let slowFramesRemaining = 2;
+let slowTimerId: number | null = null;
+let rafScheduled = false;
+
+function scheduleFrame() {
+  if (rafScheduled) return;
+  rafScheduled = true;
+  requestAnimationFrame(animate);
+}
+
+function kickSlowRender(frames = 2) {
+  if (!isSlowGPU) return;
+  slowFramesRemaining = Math.max(slowFramesRemaining, frames);
+  if (slowTimerId !== null) {
+    window.clearTimeout(slowTimerId);
+    slowTimerId = null;
+  }
+  scheduleFrame();
+}
+
+// Re-render promptly on any user input when running on software WebGL
+window.addEventListener('pointerdown', () => kickSlowRender(3), { passive: true });
+window.addEventListener('pointermove', (e) => {
+  if (e.buttons !== 0) kickSlowRender(2);
+}, { passive: true });
+window.addEventListener('wheel', () => kickSlowRender(2), { passive: true });
+window.addEventListener('click', () => kickSlowRender(2), { passive: true });
+window.addEventListener('keydown', () => kickSlowRender(2), { passive: true });
+window.addEventListener('resize', () => kickSlowRender(2), { passive: true });
 
 function animate() {
-  requestAnimationFrame(animate);
+  rafScheduled = false;
+  const t0 = performance.now();
+  if (frameIndex > 0 && !isSlowGPU) {
+    const rawDelta = Math.min(2000, t0 - prevRafAt);
+    smoothedRafMs = smoothedRafMs * 0.65 + rawDelta * 0.35;
+    if (frameIndex >= 2 && smoothedRafMs > 65) {
+      isSlowGPU = true;
+      renderer.setPixelRatio(1);
+    }
+  }
+  prevRafAt = t0;
+  frameIndex++;
+
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
 
@@ -454,11 +528,40 @@ function animate() {
     interactPromptEl.classList.add('hidden');
   }
 
+  if (player.mode !== 'diorama' && shadowFrameTick++ % 4 === 0) {
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   if (!minimapCardEl.classList.contains('hidden') && mapFrameTick++ % 3 === 0) {
     minimap.render(player.position.x, player.position.z, player.yaw, currentSeason);
   }
 
   renderer.render(scene, camera);
+  const jsMs = Math.round(performance.now() - t0);
+
+  if (frameIndex <= 4 || frameIndex % 15 === 0 || isSlowGPU) {
+    document.body.dataset.hemuPerf = JSON.stringify({
+      calls: renderer.info.render.calls,
+      tris: renderer.info.render.triangles,
+      progs: renderer.info.programs?.length ?? 0,
+      jsMs,
+      rafMs: Math.round(smoothedRafMs),
+      isSlowGPU,
+      gl: glRendererName.slice(0, 64),
+    });
+  }
+
+  if (isSlowGPU) {
+    slowFramesRemaining--;
+    if (slowFramesRemaining > 0) {
+      slowTimerId = window.setTimeout(() => {
+        slowTimerId = null;
+        scheduleFrame();
+      }, 120);
+    }
+  } else {
+    scheduleFrame();
+  }
 }
 
-animate();
+scheduleFrame();

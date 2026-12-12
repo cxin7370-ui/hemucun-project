@@ -14,12 +14,12 @@ interface MapPin {
 }
 
 const KEY_PINS: MapPin[] = [
-  { id: 'HM-E-02', label: '哈登观景台', x: -16.92, z: -47.59, color: '#38bdf8', poi: 'viewpoint', dx: 6, dy: -8 },
-  { id: 'HM-E-01', label: '禾木桥', x: -10.84, z: 17.71, color: '#f2c166', poi: 'bridge', dx: -16, dy: -6 },
-  { id: 'HM-C-01', label: '河畔茶屋', x: 12.6, z: 12.8, color: '#f472b6', poi: 'cabin2_in', dx: 12, dy: -7 },
-  { id: 'HM-A-01', label: '图瓦老屋', x: 9.5, z: 29.8, color: '#e69d45', poi: 'cabin1_in', dx: 0, dy: 14 },
-  { id: 'HM-B-01', label: '民宿区', x: 41.8, z: 20.2, color: '#60a5fa', poi: 'building:HM-B-01', dx: 2, dy: -8 },
-  { id: 'HM-D-01', label: '马厩', x: -25.8, z: 7.2, color: '#a3e635', poi: 'building:HM-D-01', dx: -12, dy: -7 },
+  { id: 'HM-E-02', label: '哈登观景台', x: -17.5, z: -34.0, color: '#38bdf8', poi: 'viewpoint', dx: 6, dy: -8 },
+  { id: 'HM-E-01', label: '禾木桥', x: -11.73, z: 14.75, color: '#f2c166', poi: 'bridge', dx: -16, dy: -6 },
+  { id: 'HM-C-01', label: '河畔茶屋', x: 11.4, z: 10.6, color: '#f472b6', poi: 'cabin2_in', dx: 12, dy: -7 },
+  { id: 'HM-A-01', label: '图瓦老屋', x: 8.8, z: 27.5, color: '#e69d45', poi: 'cabin1_in', dx: 0, dy: 14 },
+  { id: 'HM-B-01', label: '民宿区', x: 34.5, z: 20.5, color: '#60a5fa', poi: 'building:HM-B-01', dx: 2, dy: -8 },
+  { id: 'HM-D-01', label: '马厩', x: -26.2, z: 4.6, color: '#a3e635', poi: 'building:HM-D-01', dx: -12, dy: -7 },
 ];
 
 export class VillageMinimap {
@@ -42,12 +42,12 @@ export class VillageMinimap {
       const wz = this.pxToWorld(py);
 
       for (const lm of KEY_PINS) {
-        if (Math.hypot(wx - lm.x, wz - lm.z) < 9.5 && lm.poi) {
+        if (Math.hypot(wx - lm.x, wz - lm.z) < 8.5 && lm.poi) {
           onTeleport(lm.poi);
           return;
         }
       }
-      if (Math.hypot(wx, wz) < ISLAND_RADIUS - 6) {
+      if (Math.hypot(wx, wz) < ISLAND_RADIUS - 5) {
         onTeleport('custom', wx, wz);
       }
     });
@@ -81,12 +81,11 @@ export class VillageMinimap {
     ctx.clip();
 
     // 2. Real Copernicus DEM High-Ground Ridge Shading (NW/N slopes above +4.5 units)
-    ctx.fillStyle = 'rgba(46, 82, 62, 0.28)';
-    for (let z = -72; z <= 72; z += 6) {
-      for (let x = -72; x <= 72; x += 6) {
+    for (let z = -60; z <= 60; z += 5) {
+      for (let x = -60; x <= 60; x += 5) {
         const h = sampleDemHeight(x, z);
-        if (h > 4.8) {
-          const alpha = Math.min(0.45, (h - 4.8) * 0.032);
+        if (h > 4.5) {
+          const alpha = Math.min(0.42, (h - 4.5) * 0.028);
           ctx.fillStyle = `rgba(42, 76, 58, ${alpha.toFixed(2)})`;
           ctx.fillRect(this.worldToPx(x) - 3.5, this.worldToPx(z) - 3.5, 7, 7);
         }
@@ -121,13 +120,13 @@ export class VillageMinimap {
       drawPoly(bw.pts, 'rgba(138, 92, 46, 0.65)', 1.2);
     }
 
-    // 5. Real OSM Context Cabins (subtle dark timber dots showing actual Old Village fabric)
-    ctx.fillStyle = 'rgba(110, 68, 38, 0.52)';
+    // 5. Subtle OSM Old Village Fabric Reference Dots
+    ctx.fillStyle = 'rgba(110, 68, 38, 0.24)';
     for (const b of HEMU_GEO.contextBuildings) {
-      ctx.fillRect(this.worldToPx(b.x) - 1.5, this.worldToPx(b.z) - 1.5, 3, 3);
+      ctx.fillRect(this.worldToPx(b.x) - 1.2, this.worldToPx(b.z) - 1.2, 2.4, 2.4);
     }
 
-    // 6. All 25 Five-Category (A–E) Archived Buildings Color-Coded
+    // 6. All 22 Handcrafted Five-Category (A–E) Archived Buildings Color-Coded
     for (const b of HEMU_BUILDINGS) {
       const px = this.worldToPx(b.x);
       const py = this.worldToPx(b.z);

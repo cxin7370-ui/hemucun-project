@@ -79,7 +79,7 @@ function getLightingPreset(season: Season, timeOfDay: TimeOfDay): LightingPreset
     hemiSky: season === 'winter' ? '#d4eaf7' : '#e0f1fa',
     hemiGround: season === 'winter' ? '#5e7a8c' : '#58694c',
     hemiIntensity: 1.05,
-    windowGlow: season === 'winter' ? 0.95 : 0.35,
+    windowGlow: season === 'winter' ? 1.48 : 0.42,
     starsVisible: false,
   };
 }
@@ -91,31 +91,36 @@ export function buildAtmosphere(ctx: WorldContext): {
   const sun = new THREE.DirectionalLight('#fff7eb', 2.65);
   sun.position.set(42, 54, 34);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -84;
-  sun.shadow.camera.right = 84;
-  sun.shadow.camera.top = 84;
-  sun.shadow.camera.bottom = -84;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -66;
+  sun.shadow.camera.right = 66;
+  sun.shadow.camera.top = 66;
+  sun.shadow.camera.bottom = -66;
   sun.shadow.camera.near = 10;
-  sun.shadow.camera.far = 210;
-  sun.shadow.bias = -0.0006;
+  sun.shadow.camera.far = 175;
+  sun.shadow.bias = -0.00045;
   ctx.scene.add(sun);
 
-  const hemi = new THREE.HemisphereLight('#d4eaf7', '#5e7a8c', 1.05);
+  // Subtle cool alpine backlight rim to sculpt the faceted snow peaks cleanly against the teal backdrop!
+  const rimLight = new THREE.DirectionalLight('#a8daf5', 0.52);
+  rimLight.position.set(-40, 32, -55);
+  ctx.scene.add(rimLight);
+
+  const hemi = new THREE.HemisphereLight('#d6ecfa', '#557284', 1.02);
   ctx.scene.add(hemi);
 
-  const fog = new THREE.FogExp2('#467483', 0.0018);
+  const fog = new THREE.FogExp2('#467483', 0.0019);
   ctx.scene.fog = fog;
   ctx.scene.background = new THREE.Color('#467483');
 
   // 1. Weather Particle System (Snowflakes in Winter, Gold Leaves in Autumn, Petals in Spring)
-  const pCount = 1050;
+  const pCount = 480;
   const pPos = new Float32Array(pCount * 3);
   const pSpeed = new Float32Array(pCount);
   for (let i = 0; i < pCount; i++) {
-    pPos[i * 3] = (Math.random() - 0.5) * 150;
-    pPos[i * 3 + 1] = Math.random() * 48;
-    pPos[i * 3 + 2] = (Math.random() - 0.5) * 150;
+    pPos[i * 3] = (Math.random() - 0.5) * 124;
+    pPos[i * 3 + 1] = Math.random() * 44;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 124;
     pSpeed[i] = 1.6 + Math.random() * 2.2;
   }
   const pGeo = new THREE.BufferGeometry();
@@ -129,7 +134,7 @@ export function buildAtmosphere(ctx: WorldContext): {
   const weatherPoints = new THREE.Points(pGeo, pMat);
   ctx.scene.add(weatherPoints);
 
-  // 2. Chimney Smoke Plumes (soft stylized white smoke puffs drifting upward from every chimney!)
+  // 2. Chimney Smoke Plumes (InstancedMesh — 1 draw call for all village chimneys!)
   const smokeMat = new THREE.MeshStandardMaterial({
     color: '#f2f5f8',
     transparent: true,
@@ -139,18 +144,22 @@ export function buildAtmosphere(ctx: WorldContext): {
   });
   const puffGeo = new THREE.IcosahedronGeometry(0.32, 1);
   interface SmokePuff {
-    mesh: THREE.Mesh;
     origin: THREE.Vector3;
     phase: number;
   }
   const smokePuffs: SmokePuff[] = [];
   for (const origin of ctx.chimneyPositions) {
     for (let k = 0; k < 4; k++) {
-      const m = new THREE.Mesh(puffGeo, smokeMat);
-      ctx.scene.add(m);
-      smokePuffs.push({ mesh: m, origin, phase: k / 4 });
+      smokePuffs.push({ origin, phase: k / 4 });
     }
   }
+  const smokeInst =
+    smokePuffs.length > 0 ? new THREE.InstancedMesh(puffGeo, smokeMat, smokePuffs.length) : null;
+  if (smokeInst) {
+    smokeInst.frustumCulled = false;
+    ctx.scene.add(smokeInst);
+  }
+  const smokeDummy = new THREE.Object3D();
 
   // 3. Night Starfield Dome
   const starCount = 450;
@@ -192,20 +201,27 @@ export function buildAtmosphere(ctx: WorldContext): {
       arr.needsUpdate = true;
     }
 
-    // Chimney smoke puffs (thicker in winter/autumn, gentler in summer)
-    const showSmoke = season !== 'summer';
-    for (const sp of smokePuffs) {
-      sp.mesh.visible = showSmoke;
-      if (!showSmoke) continue;
-      sp.phase = (sp.phase + dt * 0.22) % 1;
-      const p = sp.phase;
-      sp.mesh.position.set(
-        sp.origin.x + Math.sin(elapsed * 0.8 + p * 5) * 0.45 + p * 1.4,
-        sp.origin.y + p * 5.2,
-        sp.origin.z + Math.cos(elapsed * 0.7 + p * 4) * 0.35
-      );
-      const sc = 0.55 + Math.sin(p * Math.PI) * 1.65;
-      sp.mesh.scale.setScalar(sc);
+    // Chimney smoke puffs (thicker in winter/autumn, hidden in summer)
+    if (smokeInst) {
+      const showSmoke = season !== 'summer';
+      smokeInst.visible = showSmoke;
+      if (showSmoke) {
+        for (let i = 0; i < smokePuffs.length; i++) {
+          const sp = smokePuffs[i];
+          sp.phase = (sp.phase + dt * 0.22) % 1;
+          const p = sp.phase;
+          smokeDummy.position.set(
+            sp.origin.x + Math.sin(elapsed * 0.8 + p * 5) * 0.45 + p * 1.4,
+            sp.origin.y + p * 5.2,
+            sp.origin.z + Math.cos(elapsed * 0.7 + p * 4) * 0.35
+          );
+          const sc = 0.55 + Math.sin(p * Math.PI) * 1.65;
+          smokeDummy.scale.setScalar(sc);
+          smokeDummy.updateMatrix();
+          smokeInst.setMatrixAt(i, smokeDummy.matrix);
+        }
+        smokeInst.instanceMatrix.needsUpdate = true;
+      }
     }
   });
 

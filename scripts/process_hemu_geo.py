@@ -23,17 +23,17 @@ OSM_PATH = os.path.join(CACHE, "hemu_osm.xml")
 OUT_PATH = os.path.join(ROOT, "src", "data", "hemu_geo.json")
 
 # Center chosen to frame Hemu Bridge, Hemu River (NE->SW), Old Village core (SE), and Haden Viewpoint (NW ridge)
-C_LAT = 48.5722
-C_LON = 87.4288
+C_LAT = 48.5720
+C_LON = 87.4290
 M_PER_LAT = 111195.0
 M_PER_LON = 111195.0 * math.cos(math.radians(C_LAT))
 
-METERS_PER_UNIT = 10.0  # 1 scene unit = 10 real meters
-DISC_RADIUS = 76.0      # 760m real radius (~1.52 km real circular slice of Hemu Valley)
-GRID_SIZE = 65          # 65x65 DEM samples over [-80, +80] (~25m spacing)
-GRID_HALF = 80.0
+METERS_PER_UNIT = 10.5  # 1 scene unit = 10.5 real meters
+DISC_RADIUS = 62.0      # 651m real radius (~1.30 km real circular slice of Hemu Valley)
+GRID_SIZE = 65          # 65x65 DEM samples over [-66, +66]
+GRID_HALF = 66.0
 BASE_ELEV_M = 1086.5    # Real elevation at Hemu Bridge (m ASL)
-VERT_SCALE = 0.145      # Scene units per real meter (+100m Haden ridge -> +14.5 units)
+VERT_SCALE = 0.145      # Base vertical scale (refined further in terrain.ts for alpine ridges)
 
 
 def to_scene(lat: float, lon: float):

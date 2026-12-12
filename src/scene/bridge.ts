@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TextureBundle } from './textures';
 import { getGroundHeight, getRiverQuery, HEMU_GEO } from './terrain';
+import { batchStaticObjects } from './batcher';
 import { WorldContext } from './types';
 
 export const MAIN_BRIDGE_CENTER: [number, number] = [
@@ -242,5 +243,7 @@ export function buildHemuBridge(ctx: WorldContext, tex: TextureBundle): THREE.Gr
     wrapper.add(footBridge);
   }
 
+  ctx.scene.add(wrapper);
+  batchStaticObjects([wrapper], ctx, 'BatchedBridges');
   return wrapper;
 }

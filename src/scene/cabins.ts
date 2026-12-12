@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { TextureBundle } from './textures';
-import { distanceToNearestRoad, getGroundHeight, getRiverQuery, HEMU_GEO } from './terrain';
+import { getGroundHeight } from './terrain';
+import { batchStaticObjects } from './batcher';
 import { BoxCollider, WorldContext } from './types';
 import {
   BUILDING_CATEGORIES,
@@ -33,10 +34,12 @@ interface CabinMaterials {
   trimWood: THREE.MeshStandardMaterial;
   trimPine: THREE.MeshStandardMaterial;
   snow: THREE.MeshStandardMaterial;
+  icicle: THREE.MeshStandardMaterial;
   glassClear: THREE.MeshStandardMaterial;
   iron: THREE.MeshStandardMaterial;
   brick: THREE.MeshStandardMaterial;
   windowGlow: THREE.MeshStandardMaterial;
+  atticGlow: THREE.MeshStandardMaterial;
   metalRoof: THREE.MeshStandardMaterial;
   hay: THREE.MeshStandardMaterial;
   firewoodEnds: THREE.MeshStandardMaterial;
@@ -52,6 +55,14 @@ function createCabinMaterials(tex: TextureBundle, ctx: WorldContext): CabinMater
   });
   ctx.windowGlowMaterials.push(windowGlow);
 
+  const atticGlow = new THREE.MeshStandardMaterial({
+    color: '#ffcf7d',
+    emissive: '#ffaa44',
+    emissiveIntensity: 0.55,
+    roughness: 0.3,
+  });
+  ctx.windowGlowMaterials.push(atticGlow);
+
   return {
     log: new THREE.MeshStandardMaterial({ map: tex.logWood, roughness: 0.78 }),
     logDark: new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.82 }),
@@ -63,6 +74,13 @@ function createCabinMaterials(tex: TextureBundle, ctx: WorldContext): CabinMater
     trimWood: new THREE.MeshStandardMaterial({ color: '#5b371d', roughness: 0.76 }),
     trimPine: new THREE.MeshStandardMaterial({ color: '#355c47', roughness: 0.68 }),
     snow: new THREE.MeshStandardMaterial({ color: '#f6fafe', roughness: 0.82 }),
+    icicle: new THREE.MeshStandardMaterial({
+      color: '#dff4ff',
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.78,
+    }),
     glassClear: new THREE.MeshStandardMaterial({
       color: '#bfe3f5',
       roughness: 0.12,
@@ -74,6 +92,7 @@ function createCabinMaterials(tex: TextureBundle, ctx: WorldContext): CabinMater
     iron: new THREE.MeshStandardMaterial({ color: '#2b2d30', roughness: 0.52, metalness: 0.65 }),
     brick: new THREE.MeshStandardMaterial({ color: '#8f4d3a', roughness: 0.88 }),
     windowGlow,
+    atticGlow,
     metalRoof: new THREE.MeshStandardMaterial({ color: '#394652', roughness: 0.55, metalness: 0.25 }),
     hay: new THREE.MeshStandardMaterial({ color: '#c8a352', roughness: 0.95 }),
     firewoodEnds: new THREE.MeshStandardMaterial({ map: tex.firewoodEnds, roughness: 0.9 }),
@@ -98,7 +117,7 @@ function addLogSegment(
   mat: THREE.Material,
   endMat?: THREE.Material
 ) {
-  const geo = new THREE.CylinderGeometry(radius, radius, len, 7);
+  const geo = new THREE.CylinderGeometry(radius, radius, len, 6);
   if (axis === 'x') geo.rotateZ(Math.PI / 2);
   else geo.rotateX(Math.PI / 2);
   const mesh = new THREE.Mesh(geo, endMat ? [mat, endMat, endMat] : mat);
@@ -195,17 +214,10 @@ function addPitchedRoofWithSnow(
     const eaveX = side * (halfW + 0.04);
     const eaveY = wallTopY + 0.06;
     const blobCount = Math.max(6, Math.round(roofLenZ * 1.4));
-    const icicleMat = new THREE.MeshStandardMaterial({
-      color: '#dff4ff',
-      roughness: 0.12,
-      metalness: 0.15,
-      transparent: true,
-      opacity: 0.78,
-    });
     for (let i = 0; i < blobCount; i++) {
       const bz = -roofLenZ * 0.46 + (i / (blobCount - 1)) * (roofLenZ * 0.92);
       const r = 0.24 + ((i * 37) % 10) * 0.015;
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), mats.snow);
+      const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), mats.snow);
       blob.scale.set(0.85, 0.72 + (i % 3) * 0.14, 1.15);
       blob.position.set(eaveX, eaveY - (i % 2) * 0.06, bz);
       blob.castShadow = true;
@@ -213,7 +225,7 @@ function addPitchedRoofWithSnow(
 
       if (i % 2 === 0) {
         const icLen = 0.28 + ((i * 19) % 7) * 0.045;
-        const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.035, icLen, 5), icicleMat);
+        const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.035, icLen, 5), mats.icicle);
         icicle.rotation.x = Math.PI;
         icicle.position.set(eaveX + side * 0.06, eaveY - 0.18 - icLen * 0.45, bz);
         snowGroup.add(icicle);
@@ -257,15 +269,7 @@ function addPitchedRoofWithSnow(
   const ventFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.28), mats.trimBlue);
   ventFrame.position.set(0, wallTopY + ridgeH * 0.44, D * 0.5 - 0.08);
   parent.add(ventFrame);
-  const ventGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.46, 0.46),
-    new THREE.MeshStandardMaterial({
-      color: '#ffcf7d',
-      emissive: '#ffaa44',
-      emissiveIntensity: 0.5,
-      roughness: 0.3,
-    })
-  );
+  const ventGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), mats.atticGlow);
   ventGlass.position.set(0, wallTopY + ridgeH * 0.44, D * 0.5 + 0.07);
   parent.add(ventGlass);
 
@@ -625,6 +629,7 @@ function buildHeroCabin(
   }
 
   const doorPivot = new THREE.Group();
+  doorPivot.userData.noBatch = true;
   doorPivot.position.set(-doorW * 0.48, floorH, D * 0.5);
   const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(doorW * 0.96, doorH - 0.04, 0.1), mats.plank);
   doorPanel.position.set(doorW * 0.48, doorH * 0.5, 0);
@@ -751,6 +756,7 @@ function buildHeroCabin(
       fpGroup.add(log);
     }
     const flameGroup = new THREE.Group();
+    flameGroup.userData.noBatch = true;
     flameGroup.position.set(0, 0.34, 0.04);
     const outerFlame = new THREE.Mesh(
       new THREE.ConeGeometry(0.24, 0.56, 7),
@@ -998,6 +1004,7 @@ function buildHeroCabin(
     const steamWisps: THREE.Mesh[] = [];
     for (let sw = 0; sw < 3; sw++) {
       const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), steamMat);
+      wisp.userData.noBatch = true;
       wisp.position.set(-0.18, floorH + 0.86 + sw * 0.14, 0.33);
       group.add(wisp);
       steamWisps.push(wisp);
@@ -1379,71 +1386,105 @@ function buildTypeBModernGuesthouse(
   body.receiveShadow = true;
   group.add(body);
 
-  for (const sx of [-1, 1]) {
+  // Full protruding horizontal timber logs along all 4 sides on BOTH stories (unified Hemu craft!)
+  const rowsB = 16;
+  for (let r = 0; r < rowsB; r++) {
+    const ly = floorH + 0.14 + r * 0.275;
     for (const sz of [-1, 1]) {
-      const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, wallH + 0.08, 0.28), mats.logDark);
-      col.position.set(sx * (W * 0.5), floorH + wallH * 0.5, sz * (D * 0.5));
-      group.add(col);
+      addLogSegment(group, 'x', W + 0.44, 0, ly, sz * D * 0.5, 0.135, mats.log, mats.logEnd);
+    }
+    const sy = ly + 0.12;
+    if (sy < wallTopY + 0.05) {
+      for (const sx of [-1, 1]) {
+        addLogSegment(group, 'z', D + 0.44, sx * W * 0.5, sy, 0, 0.135, mats.log, mats.logEnd);
+      }
     }
   }
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(W + 0.24, 0.18, D + 0.24), mats.logDark);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.2, D + 0.3), mats.logDark);
   belt.position.set(0, floorH + 2.38, 0);
   group.add(belt);
 
   const glowMat = mats.windowGlow;
 
-  const lobbyDoor = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.05, 0.14), glowMat);
-  lobbyDoor.position.set(0, floorH + 1.04, D * 0.5 + 0.06);
-  const lobbyFrame = new THREE.Mesh(new THREE.BoxGeometry(1.65, 2.18, 0.12), trimMat);
-  lobbyFrame.position.set(0, floorH + 1.08, D * 0.5 + 0.03);
+  const lobbyDoor = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.05, 0.16), glowMat);
+  lobbyDoor.position.set(0, floorH + 1.04, D * 0.5 + 0.08);
+  const lobbyFrame = new THREE.Mesh(new THREE.BoxGeometry(1.68, 2.2, 0.14), trimMat);
+  lobbyFrame.position.set(0, floorH + 1.08, D * 0.5 + 0.05);
   group.add(lobbyDoor, lobbyFrame);
 
   for (const s of [-1, 1]) {
-    addWindowFrame(group, 1.55, 1.35, trimMat, glowMat, [s * (W * 0.31), floorH + 1.3, D * 0.5 + 0.07], 0);
-    addWindowFrame(group, 1.45, 1.55, trimMat, glowMat, [s * (W * 0.26), floorH + 3.45, D * 0.5 + 0.07], 0);
-    addWindowFrame(group, 1.45, 1.2, trimMat, glowMat, [s * (W * 0.5 + 0.07), floorH + 1.3, 0], Math.PI / 2);
-    addWindowFrame(group, 1.35, 1.2, trimMat, glowMat, [s * (W * 0.5 + 0.07), floorH + 3.45, 0], Math.PI / 2);
+    addWindowFrame(group, 1.55, 1.35, trimMat, glowMat, [s * (W * 0.31), floorH + 1.3, D * 0.5 + 0.09], 0);
+    addWindowFrame(group, 1.45, 1.55, trimMat, glowMat, [s * (W * 0.26), floorH + 3.45, D * 0.5 + 0.09], 0);
+    addWindowFrame(group, 1.45, 1.2, trimMat, glowMat, [s * (W * 0.5 + 0.09), floorH + 1.3, 0], Math.PI / 2);
+    addWindowFrame(group, 1.35, 1.2, trimMat, glowMat, [s * (W * 0.5 + 0.09), floorH + 3.45, 0], Math.PI / 2);
   }
 
-  // Cantilevered 2nd-floor timber balcony + railing across the front facade!
-  const balcDepth = 1.25;
+  // Cantilevered 2nd-floor timber balcony with diagonal braces & hanging warm lanterns!
+  const balcDepth = 1.32;
   const balcY = floorH + 2.42;
-  const balcDeck = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.16, balcDepth), mats.plank);
+  const balcDeck = new THREE.Mesh(new THREE.BoxGeometry(W - 0.35, 0.16, balcDepth), mats.plank);
   balcDeck.position.set(0, balcY, D * 0.5 + balcDepth * 0.5);
   balcDeck.castShadow = true;
   group.add(balcDeck);
 
   const railZ = D * 0.5 + balcDepth - 0.08;
-  const topRail = new THREE.Mesh(new THREE.BoxGeometry(W - 0.5, 0.09, 0.09), mats.logDark);
+  const topRail = new THREE.Mesh(new THREE.BoxGeometry(W - 0.35, 0.1, 0.1), mats.logDark);
   topRail.position.set(0, balcY + 0.92, railZ);
   group.add(topRail);
-  const railSnow = new THREE.Mesh(new THREE.BoxGeometry(W - 0.55, 0.09, 0.12), mats.snow);
-  railSnow.position.set(0, balcY + 0.99, railZ);
+  const railSnow = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.1, 0.14), mats.snow);
+  railSnow.position.set(0, balcY + 1.0, railZ);
   group.add(railSnow);
   ctx.snowMeshes.push(railSnow);
 
   const postCount = 7;
   for (let i = 0; i < postCount; i++) {
-    const px = -(W - 0.7) * 0.5 + (i / (postCount - 1)) * (W - 0.7);
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), mats.logDark);
+    const px = -(W - 0.55) * 0.5 + (i / (postCount - 1)) * (W - 0.55);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.9, 0.09), mats.logDark);
     p.position.set(px, balcY + 0.46, railZ);
     group.add(p);
   }
   for (const sx of [-1, 1]) {
-    const sup = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.45, 0.16), mats.logDark);
-    sup.position.set(sx * (W * 0.42), floorH + 1.2, railZ);
-    group.add(sup);
+    const sup = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.45, 0.18), mats.logDark);
+    sup.position.set(sx * (W * 0.43), floorH + 1.2, railZ);
+    sup.castShadow = true;
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.72, 0.11), mats.logDark);
+    brace.position.set(sx * (W * 0.43), balcY - 0.32, railZ - 0.36);
+    brace.rotation.x = 0.72;
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.24, 6), mats.lanternGlow);
+    lantern.position.set(sx * (W * 0.38), balcY - 0.22, railZ - 0.12);
+    group.add(sup, brace, lantern);
   }
 
-  addFrontPorch(group, ctx, mats, W, D, floorH, 1.35, 1.45);
+  addFrontPorch(group, ctx, mats, W, D, floorH, 1.4, 1.5);
 
   const signTex = makeSignTexture(signText, '#2b1e14', '#ffe1a1', '#c78c3a');
   const signBoard = new THREE.Mesh(
-    new THREE.BoxGeometry(1.75, 0.58, 0.08),
+    new THREE.BoxGeometry(1.85, 0.6, 0.08),
     new THREE.MeshBasicMaterial({ map: signTex })
   );
-  signBoard.position.set(0, balcY + 0.55, railZ + 0.08);
+  signBoard.position.set(0, balcY + 0.55, railZ + 0.09);
   group.add(signBoard);
+
+  // Charming Snow-Capped Gable Dormer Window (老虎窗) popping out of the upper front roof slope!
+  const dormer = new THREE.Group();
+  dormer.position.set(0, wallTopY + ridgeH * 0.46, D * 0.26);
+  const dBox = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.2, 1.4), mats.log);
+  const dWin = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.72, 0.12), glowMat);
+  dWin.position.set(0, 0.02, 0.69);
+  const dFrame = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.86, 0.08), trimMat);
+  dFrame.position.set(0, 0.02, 0.66);
+  for (const s of [-1, 1]) {
+    const dr = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.12, 1.65), mats.logDark);
+    dr.position.set(s * 0.46, 0.82, 0.05);
+    dr.rotation.z = -s * 0.56;
+    const ds = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.16, 1.58), mats.snow);
+    ds.position.set(s * 0.46, 0.94, 0.05);
+    ds.rotation.z = -s * 0.56;
+    dormer.add(dr, ds);
+    ctx.snowMeshes.push(ds);
+  }
+  dormer.add(dBox, dFrame, dWin);
+  group.add(dormer);
 
   const roofMats = { ...mats, logDark: metalRoofMat };
   addPitchedRoofWithSnow(group, ctx, roofMats, W, D, wallTopY, ridgeH, 0.65, 0.8, false);
@@ -1480,10 +1521,10 @@ function buildTypeCCommercialShop(
     getGroundHeight(x - halfR, z + halfR),
     getGroundHeight(x + halfR, z + halfR)
   );
-  const floorH = 0.48;
+  const floorH = 0.52;
   const wallH = 2.65;
   const wallTopY = floorH + wallH;
-  const ridgeH = 1.85;
+  const ridgeH = 1.9;
 
   const trimMat = trim === 'blue' ? mats.trimBlue : trim === 'pine' ? mats.trimPine : mats.trimWood;
   const awningMat = trimMat;
@@ -1499,43 +1540,60 @@ function buildTypeCCommercialShop(
   stoneBase.receiveShadow = true;
   group.add(stoneBase);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, wallH, D), mats.log);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, wallH, D - 0.1), mats.log);
   body.position.set(0, floorH + wallH * 0.5, 0);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
-  for (let r = 0; r < 9; r++) {
-    const ly = floorH + 0.16 + r * 0.28;
+  // Full protruding horizontal notched logs on ALL 4 walls!
+  for (let r = 0; r < 10; r++) {
+    const ly = floorH + 0.14 + r * 0.265;
     for (const sz of [-1, 1]) {
-      addLogSegment(group, 'x', W + 0.42, 0, ly, sz * D * 0.5, 0.135, mats.log, mats.logEnd);
+      addLogSegment(group, 'x', W + 0.46, 0, ly, sz * D * 0.5, 0.138, mats.log, mats.logEnd);
+    }
+    const sy = ly + 0.12;
+    if (sy < wallTopY + 0.04) {
+      for (const sx of [-1, 1]) {
+        addLogSegment(group, 'z', D + 0.46, sx * W * 0.5, sy, 0, 0.138, mats.log, mats.logEnd);
+      }
     }
   }
 
   const glowMat = mats.windowGlow;
 
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.12, 2.02, 0.14), mats.plank);
-  door.position.set(-W * 0.22, floorH + 1.01, D * 0.5 + 0.08);
+  door.position.set(-W * 0.22, floorH + 1.01, D * 0.5 + 0.09);
   const doorWin = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.82, 0.16), glowMat);
-  doorWin.position.set(-W * 0.22, floorH + 1.38, D * 0.5 + 0.09);
+  doorWin.position.set(-W * 0.22, floorH + 1.38, D * 0.5 + 0.1);
   group.add(door, doorWin);
 
-  addWindowFrame(group, W * 0.44, 1.3, trimMat, glowMat, [W * 0.18, floorH + 1.34, D * 0.5 + 0.08], 0);
+  addWindowFrame(group, W * 0.44, 1.3, trimMat, glowMat, [W * 0.18, floorH + 1.34, D * 0.5 + 0.09], 0);
   for (const s of [-1, 1]) {
-    addWindowFrame(group, 1.1, 1.0, trimMat, glowMat, [s * (W * 0.5 + 0.08), floorH + 1.34, 0], Math.PI / 2);
+    addWindowFrame(group, 1.1, 1.0, trimMat, glowMat, [s * (W * 0.5 + 0.09), floorH + 1.34, 0], Math.PI / 2);
   }
 
-  const awning = new THREE.Mesh(new THREE.BoxGeometry(W - 0.3, 0.12, 1.25), awningMat);
-  awning.position.set(0, floorH + 2.38, D * 0.5 + 0.58);
-  awning.rotation.x = 0.28;
+  // Timber-posted storefront porch canopy + snow blanket!
+  const awning = new THREE.Mesh(new THREE.BoxGeometry(W - 0.15, 0.14, 1.45), awningMat);
+  awning.position.set(0, floorH + 2.42, D * 0.5 + 0.68);
+  awning.rotation.x = 0.26;
   awning.castShadow = true;
   group.add(awning);
 
-  const awningSnow = new THREE.Mesh(new THREE.BoxGeometry(W - 0.36, 0.12, 1.15), mats.snow);
-  awningSnow.position.set(0, floorH + 2.48, D * 0.5 + 0.56);
-  awningSnow.rotation.x = 0.28;
+  const awningSnow = new THREE.Mesh(new THREE.BoxGeometry(W - 0.22, 0.14, 1.34), mats.snow);
+  awningSnow.position.set(0, floorH + 2.54, D * 0.5 + 0.66);
+  awningSnow.rotation.x = 0.26;
   group.add(awningSnow);
   ctx.snowMeshes.push(awningSnow);
+
+  for (const sx of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 2.25, 7), mats.logDark);
+    post.position.set(sx * (W * 0.44), floorH + 1.12, D * 0.5 + 1.22);
+    post.castShadow = true;
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.24, 6), mats.lanternGlow);
+    l.position.set(sx * (W * 0.35), floorH + 2.02, D * 0.5 + 0.96);
+    group.add(post, l);
+  }
 
   const signTex = makeSignTexture(signText, '#382214', '#ffe4ad', '#d6973c');
   const sign = new THREE.Mesh(
@@ -1545,19 +1603,22 @@ function buildTypeCCommercialShop(
   sign.position.set(0, wallTopY + 0.32, D * 0.5 + 0.22);
   group.add(sign);
 
-  const lanternMat = mats.lanternGlow;
-  for (const sx of [-1, 1]) {
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.24, 6), lanternMat);
-    l.position.set(sx * (W * 0.36), floorH + 2.02, D * 0.5 + 0.92);
-    group.add(l);
-  }
-
-  addFrontPorch(group, ctx, mats, W, D, floorH, 1.35, 1.3);
+  addFrontPorch(group, ctx, mats, W, D, floorH, 1.4, 1.35);
   const bench = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.42), mats.plank);
-  bench.position.set(W * 0.2, floorH + 0.44, D * 0.5 + 0.85);
+  bench.position.set(W * 0.2, floorH + 0.44, D * 0.5 + 0.88);
   group.add(bench);
 
-  addPitchedRoofWithSnow(group, ctx, mats, W, D, wallTopY, ridgeH, 0.56, 0.62, false);
+  addPitchedRoofWithSnow(group, ctx, mats, W, D, wallTopY, ridgeH, 0.58, 0.65, false);
+
+  const chim = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.4, 0.62), mats.brick);
+  chim.position.set(-W * 0.24, wallTopY + ridgeH - 0.15, -D * 0.15);
+  chim.castShadow = true;
+  group.add(chim);
+  ctx.chimneyPositions.push(
+    new THREE.Vector3(-W * 0.24, wallTopY + ridgeH + 0.65, -D * 0.15)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY)
+      .add(group.position)
+  );
 
   registerBuildingColliderAndInfo(ctx, entry, baseY, wallTopY + ridgeH);
   ctx.scene.add(group);
@@ -1583,7 +1644,6 @@ function buildTypeDAncillary(
   const fwMat = mats.firewoodEnds;
 
   if (subtype === 'hay_shed') {
-    // 4 tall timber corner posts + elevated slatted hay rack + stacked firewood below + snow-capped roof
     const postH = 2.65;
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -1593,12 +1653,10 @@ function buildTypeDAncillary(
         group.add(post);
       }
     }
-    // Raised hay rack platform
     const rack = new THREE.Mesh(new THREE.BoxGeometry(W * 0.92, 0.14, D * 0.88), mats.plank);
     rack.position.set(0, 1.18, 0);
     rack.castShadow = true;
     group.add(rack);
-    // Golden hay bales piled on rack
     for (let i = 0; i < 3; i++) {
       const bale = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, D * 0.72), hayMat);
       bale.position.set((i - 1) * 1.25, 1.62, 0);
@@ -1606,7 +1664,6 @@ function buildTypeDAncillary(
       bale.castShadow = true;
       group.add(bale);
     }
-    // Stacked firewood underneath
     const woodStack = new THREE.Mesh(new THREE.BoxGeometry(W * 0.76, 0.82, D * 0.62), [
       mats.logDark,
       mats.logDark,
@@ -1621,7 +1678,6 @@ function buildTypeDAncillary(
 
     addPitchedRoofWithSnow(group, ctx, mats, W, D, postH, 1.05, 0.35, 0.35, false);
   } else if (subtype === 'granary') {
-    // Compact windowless notched-log storehouse raised on 4 river-stone stilts!
     const stiltH = 0.65;
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
@@ -1651,7 +1707,6 @@ function buildTypeDAncillary(
     group.add(narrowDoor);
     addPitchedRoofWithSnow(group, ctx, mats, W, D, stiltH + wallH, 1.35, 0.42, 0.45, false);
   } else {
-    // Open-front sloped-roof timber livestock shed + split-rail corral!
     const shedD = D * 0.52;
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(W, 2.15, 0.24), mats.logDark);
     backWall.position.set(0, 1.05, -D * 0.45);
@@ -1663,7 +1718,6 @@ function buildTypeDAncillary(
       sideWall.castShadow = true;
       group.add(sideWall);
     }
-    // Single-slope shed roof + snow blanket
     const roof = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.18, shedD + 0.75), mats.plank);
     roof.position.set(0, 2.22, -D * 0.45 + shedD * 0.5);
     roof.rotation.x = 0.2;
@@ -1675,7 +1729,6 @@ function buildTypeDAncillary(
     group.add(roofSnow);
     ctx.snowMeshes.push(roofSnow);
 
-    // Corral wooden split-rail fence in front of shelter
     const corralPosts: Array<[number, number]> = [
       [-W * 0.48, 0.1],
       [-W * 0.48, D * 0.48],
@@ -1701,7 +1754,6 @@ function buildTypeDAncillary(
         }
       }
     }
-    // Hay pile inside shelter
     const hay = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.95, 7), hayMat);
     hay.position.set(-W * 0.22, 0.45, -D * 0.2);
     group.add(hay);
@@ -1712,7 +1764,7 @@ function buildTypeDAncillary(
 }
 
 /**
- * Type E: Public Service Kiosks (木构公共卫生间 / 游客服务点).
+ * Type E: Public Service Kiosks built in authentic Hemu notched-log vernacular (木构公厕 / 游客服务点).
  */
 function buildTypeEPublicKiosk(
   ctx: WorldContext,
@@ -1722,10 +1774,10 @@ function buildTypeEPublicKiosk(
 ) {
   const { id, x, z, rotY, W, D, subtype, signText = '公共服务' } = entry;
   const baseY = getGroundHeight(x, z);
-  const floorH = 0.42;
+  const floorH = 0.46;
   const wallH = 2.4;
   const wallTopY = floorH + wallH;
-  const ridgeH = 1.45;
+  const ridgeH = 1.5;
 
   const group = new THREE.Group();
   group.name = id;
@@ -1737,25 +1789,30 @@ function buildTypeEPublicKiosk(
   stoneBase.castShadow = true;
   group.add(stoneBase);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(W, wallH, D), mats.plank);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, wallH, D - 0.1), mats.log);
   body.position.set(0, floorH + wallH * 0.5, 0);
   body.castShadow = true;
   body.receiveShadow = true;
   group.add(body);
 
-  const glowMat = new THREE.MeshStandardMaterial({
-    color: '#e0f4ff',
-    emissive: '#6ec4e8',
-    emissiveIntensity: 0.55,
-    roughness: 0.22,
-  });
-  ctx.windowGlowMaterials.push(glowMat);
+  // Full notched log ribs so public buildings match Hemu's authentic log-cabin aesthetic!
+  for (let r = 0; r < 9; r++) {
+    const ly = floorH + 0.14 + r * 0.265;
+    for (const sz of [-1, 1]) {
+      addLogSegment(group, 'x', W + 0.4, 0, ly, sz * D * 0.5, 0.13, mats.log, mats.logEnd);
+    }
+    const sy = ly + 0.12;
+    if (sy < wallTopY + 0.04) {
+      for (const sx of [-1, 1]) {
+        addLogSegment(group, 'z', D + 0.4, sx * W * 0.5, sy, 0, 0.13, mats.log, mats.logEnd);
+      }
+    }
+  }
 
   if (subtype === 'public_toilet') {
-    // Dual entry doors + clean blue-white WC signage
     for (const sx of [-0.95, 0.95]) {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.88, 0.12), mats.logDark);
-      door.position.set(sx, floorH + 0.94, D * 0.5 + 0.06);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.88, 1.88, 0.14), mats.logDark);
+      door.position.set(sx, floorH + 0.94, D * 0.5 + 0.08);
       group.add(door);
     }
     const signTex = makeSignTexture(signText, '#1e4a66', '#f2f9ff', '#87c5e3');
@@ -1763,13 +1820,12 @@ function buildTypeEPublicKiosk(
       new THREE.BoxGeometry(1.9, 0.52, 0.08),
       new THREE.MeshBasicMaterial({ map: signTex })
     );
-    sign.position.set(0, wallTopY + 0.22, D * 0.5 + 0.12);
+    sign.position.set(0, wallTopY + 0.24, D * 0.5 + 0.15);
     group.add(sign);
   } else {
-    // Visitor Service Kiosk with service window counter + outdoor wooden village map info board!
-    addWindowFrame(group, 1.85, 1.05, mats.trimBlue, mats.windowGlow, [0, floorH + 1.4, D * 0.5 + 0.07], 0);
+    addWindowFrame(group, 1.85, 1.05, mats.trimBlue, mats.windowGlow, [0, floorH + 1.4, D * 0.5 + 0.09], 0);
     const counter = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 0.48), mats.plank);
-    counter.position.set(0, floorH + 0.88, D * 0.5 + 0.25);
+    counter.position.set(0, floorH + 0.88, D * 0.5 + 0.26);
     group.add(counter);
 
     const signTex = makeSignTexture(signText, '#1d4b3f', '#f4f8ec', '#87c4a5');
@@ -1777,7 +1833,7 @@ function buildTypeEPublicKiosk(
       new THREE.BoxGeometry(2.2, 0.54, 0.08),
       new THREE.MeshBasicMaterial({ map: signTex })
     );
-    sign.position.set(0, wallTopY + 0.25, D * 0.5 + 0.15);
+    sign.position.set(0, wallTopY + 0.26, D * 0.5 + 0.16);
     group.add(sign);
 
     const mapFrame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.05, 0.1), mats.logDark);
@@ -1833,129 +1889,9 @@ function registerBuildingColliderAndInfo(
   });
 }
 
-/**
- * Populates the outer Hemu Old Village terrace with lightweight stylized wooden cabins placed directly
- * at remaining real OpenStreetMap building centroids & ridge orientations (keeping 60 FPS & real village density!).
- */
-function buildOsmContextCluster(ctx: WorldContext, mats: CabinMaterials) {
-  const ctxGroup = new THREE.Group();
-  ctxGroup.name = 'OsmContextVillageCabins';
-
-  const glowMat = mats.windowGlow;
-
-  interface CtxSpec {
-    x: number;
-    y: number;
-    z: number;
-    rotY: number;
-    cw: number;
-    cd: number;
-    ch: number;
-    rh: number;
-  }
-  const specs: CtxSpec[] = [];
-  for (const b of HEMU_GEO.contextBuildings) {
-    if (specs.length >= 44) break;
-    const { x, z, rotY, wM, dM } = b;
-    const y = getGroundHeight(x, z);
-    if (y > 5.2 || y < -0.1) continue;
-    const rq = getRiverQuery(x, z);
-    if (rq.dist < rq.halfWidth + 3.2) continue;
-    if (distanceToNearestRoad(x, z) < 2.2) continue;
-    const tooClose = HEMU_BUILDINGS.some(
-      (hb) => Math.hypot(hb.x - x, hb.z - z) < Math.max(hb.W, hb.D) * 0.65 + 4.4
-    );
-    if (tooClose) continue;
-
-    const isModernLike = wM * dM > 195;
-    specs.push({
-      x,
-      y,
-      z,
-      rotY,
-      cw: Math.max(3.6, Math.min(5.6, wM * 0.2)),
-      cd: Math.max(2.9, Math.min(4.2, dM * 0.38)),
-      ch: isModernLike ? 3.25 : 2.15,
-      rh: isModernLike ? 1.55 : 1.45,
-    });
-  }
-  const N = specs.length;
-  if (N === 0) return;
-
-  const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const unitPlane = new THREE.PlaneGeometry(1, 1);
-
-  const baseInst = new THREE.InstancedMesh(unitBox, mats.stone, N);
-  const wallInst = new THREE.InstancedMesh(unitBox, mats.log, N);
-  wallInst.castShadow = true;
-  wallInst.receiveShadow = true;
-  const winInst = new THREE.InstancedMesh(unitPlane, glowMat, N * 2);
-  const roofInst = new THREE.InstancedMesh(unitBox, mats.logDark, N * 2);
-  roofInst.castShadow = true;
-  const snowInst = new THREE.InstancedMesh(unitBox, mats.snow, N * 2);
-  ctx.snowMeshes.push(snowInst);
-
-  const parentMat = new THREE.Matrix4();
-  const localMat = new THREE.Matrix4();
-  const finalMat = new THREE.Matrix4();
-  const pos = new THREE.Vector3();
-  const quat = new THREE.Quaternion();
-  const scl = new THREE.Vector3();
-  const euler = new THREE.Euler();
-
-  specs.forEach((s, i) => {
-    parentMat.makeRotationY(s.rotY).setPosition(s.x, s.y, s.z);
-
-    // Base
-    localMat.compose(pos.set(0, -0.35, 0), quat.identity(), scl.set(s.cw + 0.1, 1.3, s.cd + 0.1));
-    baseInst.setMatrixAt(i, finalMat.multiplyMatrices(parentMat, localMat));
-
-    // Wall
-    localMat.compose(pos.set(0, 0.3 + s.ch * 0.5, 0), quat.identity(), scl.set(s.cw, s.ch, s.cd));
-    wallInst.setMatrixAt(i, finalMat.multiplyMatrices(parentMat, localMat));
-
-    // Windows (front & back)
-    const winH = s.ch > 2.8 ? 1.05 : 0.65;
-    [-1, 1].forEach((sz, wi) => {
-      euler.set(0, sz < 0 ? Math.PI : 0, 0);
-      localMat.compose(
-        pos.set(0, 0.3 + s.ch * 0.52, sz * (s.cd * 0.5 + 0.03)),
-        quat.setFromEuler(euler),
-        scl.set(s.cw * 0.52, winH, 1)
-      );
-      winInst.setMatrixAt(i * 2 + wi, finalMat.multiplyMatrices(parentMat, localMat));
-    });
-
-    // Dual pitched roof slopes + winter snow blankets
-    const slopeLen = Math.hypot(s.cd * 0.5 + 0.35, s.rh);
-    const roofAngle = Math.atan2(s.rh, s.cd * 0.5 + 0.35);
-    [-1, 1].forEach((side, ri) => {
-      euler.set(side * roofAngle, 0, 0);
-      localMat.compose(
-        pos.set(0, 0.3 + s.ch + s.rh * 0.5, side * (s.cd * 0.25 + 0.15)),
-        quat.setFromEuler(euler),
-        scl.set(s.cw + 0.55, 0.14, slopeLen)
-      );
-      roofInst.setMatrixAt(i * 2 + ri, finalMat.multiplyMatrices(parentMat, localMat));
-
-      localMat.compose(
-        pos.set(0, 0.3 + s.ch + s.rh * 0.5 + 0.13, side * (s.cd * 0.25 + 0.15)),
-        quat.setFromEuler(euler),
-        scl.set(s.cw + 0.45, 0.18, slopeLen * 0.94)
-      );
-      snowInst.setMatrixAt(i * 2 + ri, finalMat.multiplyMatrices(parentMat, localMat));
-    });
-  });
-
-  [baseInst, wallInst, winInst, roofInst, snowInst].forEach((m) => {
-    m.instanceMatrix.needsUpdate = true;
-    ctxGroup.add(m);
-  });
-  ctx.scene.add(ctxGroup);
-}
-
 export function buildAllCabins(ctx: WorldContext, tex: TextureBundle): CabinHandles {
   const mats = createCabinMaterials(tex, ctx);
+  const startChildIdx = ctx.scene.children.length;
 
   // 1. Hero Cabin 1 (HM-A-01: 图瓦火炉老屋 · 可入室)
   const h1Spec = HEMU_BUILDINGS.find((b) => b.id === 'HM-A-01')!;
@@ -1983,7 +1919,7 @@ export function buildAllCabins(ctx: WorldContext, tex: TextureBundle): CabinHand
     mode: 'teahouse_empty',
   });
 
-  // 3. Build remaining detailed A / B / C / D / E archived structures
+  // 3. Build all remaining handcrafted A / B / C / D / E archived structures (zero crude boxes!)
   for (const entry of HEMU_BUILDINGS) {
     if (entry.subtype === 'tuvan_cabin') {
       buildTypeATraditionalCabin(ctx, tex, mats, entry);
@@ -2002,8 +1938,8 @@ export function buildAllCabins(ctx: WorldContext, tex: TextureBundle): CabinHand
     }
   }
 
-  // 4. Fill outer village terrace with lightweight real-OSM context wooden cabins
-  buildOsmContextCluster(ctx, mats);
+  // 4. Batch all static building sub-meshes by shared material (slashing ~2,800 draw calls -> ~25!)
+  batchStaticObjects(ctx.scene.children.slice(startChildIdx), ctx, 'BatchedBuildings');
 
   // 5. Floating 3D Category Highlight Beacons (shared geometry + 5 MeshBasicMaterials -> 0 extra PBR shaders!)
   interface BeaconItem {

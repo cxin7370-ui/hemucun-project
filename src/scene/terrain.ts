@@ -193,16 +193,32 @@ export function isInsideRiver(x: number, z: number): boolean {
 }
 
 /**
- * Real Copernicus GLO-30 (30m) elevation + carved real OSM Hemu River channels.
+ * Real Copernicus GLO-30 (30m) elevation + sculpted alpine relief along the real northern Altay ridges
+ * + carved real OSM Hemu River channels, tapering cleanly into the sleek thin Option-A circular snow disc.
  */
 export function getGroundHeight(x: number, z: number): number {
-  let h = sampleDemHeight(x, z);
+  const demH = sampleDemHeight(x, z);
+  const radial = Math.hypot(x, z);
+  // Smooth outer rim taper so the Option-A exhibition disc keeps its sleek thin floating snow-rim silhouette!
+  const rimTaper = 1 - smoothstep(ISLAND_RADIUS - 17.5, ISLAND_RADIUS - 1.2, radial);
 
-  if (h > 4.2) {
-    const slopeWeight = smoothstep(4.2, 9.5, h);
-    h += (hash2(Math.floor(x * 0.35), Math.floor(z * 0.35)) - 0.5) * 0.28 * slopeWeight;
+  let h = 0.45 + demH * (0.18 + 0.56 * rimTaper);
+
+  // Iconic twin faceted Altay snow peaks framing the northern Hemu valley (matches user_style_target.png!)
+  if (z < -8) {
+    const northMask = smoothstep(-8, -24, z);
+    // Distinct NW & NE faceted peaks with a graceful saddle pass between them (well inside R=62 so slopes taper cleanly!)
+    const nwPeak = Math.exp(-((x + 24) ** 2 / 245 + (z + 40) ** 2 / 145)) * 18.5;
+    const nePeak = Math.exp(-((x - 19) ** 2 / 260 + (z + 37) ** 2 / 155)) * 20.5;
+    const saddle = Math.exp(-((x + 2) ** 2 / 420 + (z + 42) ** 2 / 120)) * 6.5;
+    const facet = (hash2(Math.floor(x * 0.25), Math.floor(z * 0.25)) - 0.5) * 1.9 * northMask;
+    h += (nwPeak + nePeak + saddle + facet) * (0.12 + 0.88 * rimTaper);
   }
 
+  // Subtle low-poly ground undulation on valley floor
+  h += (hash2(Math.floor(x * 0.28 + 3), Math.floor(z * 0.28 + 7)) - 0.5) * 0.16;
+
+  // Carve real OSM Hemu River main & branch channels cleanly
   const rq = getRiverQuery(x, z);
   const bankOuter = rq.halfWidth + 2.6;
   if (rq.dist < bankOuter) {
@@ -368,7 +384,13 @@ export function buildTerrain(ctx: WorldContext): {
       const r = t * ISLAND_RADIUS;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
-      const y = getGroundHeight(x, z);
+      let y = getGroundHeight(x, z);
+      // Crisp thin Option-A floating snow-disc outer rim bevel (matches user_style_target.png!)
+      if (rIdx === radialSegs) {
+        y = Math.min(y, 0.58);
+      } else if (rIdx === radialSegs - 1) {
+        y = Math.min(y, Math.max(0.7, y * 0.65));
+      }
       positions.push(x, y, z);
       colors.push(1, 1, 1);
     }
@@ -400,9 +422,9 @@ export function buildTerrain(ctx: WorldContext): {
 
   const topMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.88,
+    roughness: 0.86,
     metalness: 0.02,
-    flatShading: true, // Preserves crisp stylized faceted aesthetic!
+    flatShading: true,
   });
 
   const topMesh = new THREE.Mesh(topGeo, topMat);
@@ -410,8 +432,8 @@ export function buildTerrain(ctx: WorldContext): {
   topMesh.castShadow = false;
   terrainGroup.add(topMesh);
 
-  // 2. Option-A Circular Exhibition Plinth Rim (clean museum-style circular slice wall!)
-  const rimBottomY = -3.8;
+  // 2. Option-A Sleek Thin Floating Snow Disc Plinth Rim (NO bulky cake wall!)
+  const rimBottomY = -2.2;
   const sidePositions: number[] = [];
   const sideIndices: number[] = [];
   const outerRingStart = 1 + (radialSegs - 1) * angularSegs;
@@ -422,7 +444,7 @@ export function buildTerrain(ctx: WorldContext): {
     const ty = positions[idx * 3 + 1];
     const tz = positions[idx * 3 + 2];
     sidePositions.push(tx, ty, tz);
-    sidePositions.push(tx * 0.992, rimBottomY, tz * 0.992);
+    sidePositions.push(tx * 0.985, rimBottomY, tz * 0.985);
   }
   for (let a = 0; a < angularSegs; a++) {
     const i0 = a * 2;
@@ -440,40 +462,30 @@ export function buildTerrain(ctx: WorldContext): {
 
   const plinthMat = new THREE.MeshStandardMaterial({
     color: SEASON_PALETTES.winter.plinthSide,
-    roughness: 0.72,
-    metalness: 0.04,
+    roughness: 0.7,
+    metalness: 0.03,
   });
   const sideMesh = new THREE.Mesh(sideGeo, plinthMat);
   sideMesh.receiveShadow = true;
-  sideMesh.castShadow = true;
+  sideMesh.castShadow = false;
   terrainGroup.add(sideMesh);
 
-  // Subtle recessed exhibition disc collar ring at base (clean architectural model plinth feel)
-  const collarRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(ISLAND_RADIUS * 1.006, ISLAND_RADIUS * 1.014, 0.75, angularSegs),
-    new THREE.MeshStandardMaterial({ color: '#c4d3df', roughness: 0.65, metalness: 0.08 })
-  );
-  collarRing.position.y = rimBottomY - 0.35;
-  collarRing.receiveShadow = true;
-  terrainGroup.add(collarRing);
-
-  // Solid bottom cap
-  const bottomCapGeo = new THREE.CircleGeometry(ISLAND_RADIUS * 1.012, angularSegs);
+  const bottomCapGeo = new THREE.CircleGeometry(ISLAND_RADIUS * 0.988, angularSegs);
   bottomCapGeo.rotateX(Math.PI / 2);
   const bottomCap = new THREE.Mesh(
     bottomCapGeo,
-    new THREE.MeshStandardMaterial({ color: '#9eb2c0', roughness: 0.9 })
+    new THREE.MeshStandardMaterial({ color: '#a8bccb', roughness: 0.9 })
   );
-  bottomCap.position.y = rimBottomY - 0.72;
+  bottomCap.position.y = rimBottomY;
   terrainGroup.add(bottomCap);
 
   // 3. Real OSM Hemu River Water Surface (Main Channel + Western Braided Channel)
   const waterMat = new THREE.MeshStandardMaterial({
     color: SEASON_PALETTES.winter.waterColor,
-    roughness: 0.16,
-    metalness: 0.12,
+    roughness: 0.14,
+    metalness: 0.14,
     transparent: true,
-    opacity: 0.87,
+    opacity: 0.88,
   });
   const mainWaterGeo = buildRiverRibbonGeometry(RIVER_MAIN_PTS, RIVER_MAIN_Y, 3.6, 0);
   const waterMesh = new THREE.Mesh(mainWaterGeo, waterMat);
@@ -487,8 +499,8 @@ export function buildTerrain(ctx: WorldContext): {
 
   // 4. Winter Semi-Frozen Ice Crust along real river channels
   const iceMat = new THREE.MeshStandardMaterial({
-    color: '#d8eff8',
-    roughness: 0.12,
+    color: '#dff3fc',
+    roughness: 0.1,
     metalness: 0.18,
     transparent: true,
     opacity: 0.56,
@@ -501,13 +513,14 @@ export function buildTerrain(ctx: WorldContext): {
   branchIceMesh.position.y = 0.03;
   terrainGroup.add(branchIceMesh);
 
-  // 5. Stylized Riverbank Cobblestones along the real OSM Hemu River
-  const stoneGeo = new THREE.DodecahedronGeometry(0.42, 0);
+  // 5. Stylized Riverbank Cobblestones with Snow Caps along the real OSM Hemu River
+  const stoneGeo = new THREE.DodecahedronGeometry(0.44, 0);
   const stoneMat = new THREE.MeshStandardMaterial({
-    color: '#7c848a',
+    color: '#76828a',
     roughness: 0.85,
     flatShading: true,
   });
+  const stoneSnowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84, flatShading: true });
   const stonePlacements: Array<{ x: number; y: number; z: number; s: number; rx: number; ry: number; rz: number }> = [];
   for (let i = 0; i < RIVER_MAIN_PTS.length - 1; i++) {
     const [ax, az] = RIVER_MAIN_PTS[i];
@@ -530,7 +543,7 @@ export function buildTerrain(ctx: WorldContext): {
         x: sx,
         y: Math.max(sy - 0.06, wy - 0.04),
         z: sz,
-        s: 0.42 + hash2(i, k * 7.3) * 0.92,
+        s: 0.45 + hash2(i, k * 7.3) * 0.9,
         rx: hash2(i, 1.2),
         ry: hash2(k, 2.3) * Math.PI,
         rz: hash2(i + k, 4.5),
@@ -538,8 +551,9 @@ export function buildTerrain(ctx: WorldContext): {
     }
   }
   const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, stonePlacements.length);
-  stones.castShadow = true;
   stones.receiveShadow = true;
+  const stoneCaps = new THREE.InstancedMesh(stoneGeo, stoneSnowMat, stonePlacements.length);
+  ctx.snowMeshes.push(stoneCaps);
   const dummy = new THREE.Object3D();
   stonePlacements.forEach((p, idx) => {
     dummy.position.set(p.x, p.y, p.z);
@@ -547,22 +561,30 @@ export function buildTerrain(ctx: WorldContext): {
     dummy.rotation.set(p.rx, p.ry, p.rz);
     dummy.updateMatrix();
     stones.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(p.x, p.y + p.s * 0.16, p.z);
+    dummy.scale.set(p.s * 0.98, p.s * 0.34, p.s * 0.78);
+    dummy.updateMatrix();
+    stoneCaps.setMatrixAt(idx, dummy.matrix);
   });
   stones.instanceMatrix.needsUpdate = true;
-  terrainGroup.add(stones);
+  stoneCaps.instanceMatrix.needsUpdate = true;
+  terrainGroup.add(stones, stoneCaps);
 
-  // Vertex color updater per season (preserving exact warm stylized aesthetic!)
+  // Vertex color updater per season (high-contrast faceted snow peaks + emerald pine flanks!)
   const recolorTerrain = (season: Season) => {
     const pal = SEASON_PALETTES[season];
     const colAttr = topGeo.getAttribute('color') as THREE.BufferAttribute;
     const posAttr = topGeo.getAttribute('position') as THREE.BufferAttribute;
     const normAttr = topGeo.getAttribute('normal') as THREE.BufferAttribute;
     const tmp = new THREE.Color();
+    const sunlitPine = new THREE.Color(season === 'autumn' ? '#9c7d36' : '#536e3b');
 
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
       const y = posAttr.getY(i);
       const z = posAttr.getZ(i);
+      const nx = normAttr.getX(i);
       const ny = normAttr.getY(i);
 
       tmp.copy(pal.ground);
@@ -573,25 +595,26 @@ export function buildTerrain(ctx: WorldContext): {
         tmp.lerp(pal.riverBed, tRiver);
       } else {
         const pFactor = getPathFactor(x, z);
-        if (pFactor > 0.01) {
-          tmp.lerp(pal.path, pFactor * 0.85);
+        if (pFactor > 0.01 && y < 7.5) {
+          tmp.lerp(pal.path, pFactor * 0.88);
         }
       }
 
-      // Stylized snow-mountain & forested valley slope coloring based on real Copernicus elevation + slope!
-      if (y > 3.6) {
+      // Dramatic stylized snow mountain coloring matching user_style_target.png!
+      if (z < -9 && y > 3.6) {
         const steep = 1 - Math.max(0, Math.min(1, ny));
         const mFactor = smoothstep(3.6, 8.2, y);
-        const snowPatch = smoothstep(pal.snowLineY - 2.2, pal.snowLineY + 4.2, y - steep * 12);
-        const ridgeColor = pal.mountainFlank.clone().lerp(pal.mountainSnow, snowPatch);
+        const snowPatch = smoothstep(pal.snowLineY + 1.0, pal.snowLineY + 8.5, y - steep * 14);
+        const flankTone = pal.mountainFlank.clone().lerp(sunlitPine, smoothstep(0.05, 0.52, nx) * 0.62);
+        const ridgeColor = flankTone.lerp(pal.mountainSnow, snowPatch);
         if (season === 'winter') {
-          const flankMask = smoothstep(0.14, 0.36, steep) * (1 - smoothstep(13.5, 17.5, y));
-          ridgeColor.lerp(pal.mountainFlank, flankMask * 0.82);
+          const flankMask = smoothstep(0.16, 0.42, steep) * (1 - smoothstep(16, 23, y));
+          ridgeColor.lerp(flankTone, flankMask * 0.9);
         }
         tmp.lerp(ridgeColor, mFactor);
       }
 
-      const jitter = (hash2(Math.round(x * 1.5), Math.round(z * 1.5)) - 0.5) * 0.036;
+      const jitter = (hash2(Math.round(x * 1.5), Math.round(z * 1.5)) - 0.5) * 0.032;
       tmp.offsetHSL(0, 0, jitter);
       colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
     }

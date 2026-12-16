@@ -3,9 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>禾木村 3D 交互漫游 — 阿勒泰雪山木刻楞微缩世界</title>
-    <meta name="description" content="新疆阿勒泰禾木村 3D 风格化交互漫游场景：支持沙盘鸟瞰、第一人称与第三人称视角切换，可推门进入图瓦火炉老屋与河畔奶茶茶屋，支持春夏秋冬四季与昼夜晨雾无缝切换。" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='24' font-size='24'>🏔️</text></svg>" />
+    <title>团结路校区 3D 交互微缩沙盘 — 仿禾木风格精雕校园漫游</title>
+    <meta
+      name="description"
+      content="基于团结路校区.glb 实测几何精雕优化的 3D 风格化校园微缩圆盘交互漫游：支持沙盘鸟瞰、第三人称与第一人称沉浸漫游，A–E 五类 15 栋建筑档案、2D 校园雷达地图、四季×四天时无缝切换。"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='24' font-size='24'>🏛️</text></svg>"
+    />
     <script type="module" crossorigin src="/assets/bundle.js"></script>
     <link rel="stylesheet" crossorigin href="/assets/style.css">
   </head>
@@ -16,8 +22,8 @@
     <header class="hud-top-left">
       <div class="brand-card">
         <div class="brand-title-row">
-          <h1 class="brand-title">禾木村 · HEMU</h1>
-          <span class="brand-sub">新疆阿勒泰 3D 漫游</span>
+          <h1 class="brand-title">团结路校区 · 3D</h1>
+          <span class="brand-sub">微缩圆盘精雕校园</span>
         </div>
         <div class="mode-switcher" role="group" aria-label="视角切换">
           <button id="btn-mode-diorama" class="mode-btn active" data-mode="diorama" title="快捷键 1">
@@ -39,8 +45,8 @@
         <div class="env-row">
           <span class="env-label">季节</span>
           <div class="seg-group" role="group" aria-label="季节切换">
-            <button id="btn-season-winter" class="seg-btn active" data-season="winter">冬雪</button>
-            <button id="btn-season-autumn" class="seg-btn" data-season="autumn">金秋</button>
+            <button id="btn-season-autumn" class="seg-btn active" data-season="autumn">金秋</button>
+            <button id="btn-season-winter" class="seg-btn" data-season="winter">冬雪</button>
             <button id="btn-season-spring" class="seg-btn" data-season="spring">春日</button>
             <button id="btn-season-summer" class="seg-btn" data-season="summer">盛夏</button>
           </div>
@@ -51,38 +57,38 @@
             <button id="btn-time-noon" class="seg-btn active" data-time="noon">晴昼</button>
             <button id="btn-time-dawn" class="seg-btn" data-time="dawn">晨雾</button>
             <button id="btn-time-sunset" class="seg-btn" data-time="sunset">黄昏</button>
-            <button id="btn-time-night" class="seg-btn" data-time="night">雪夜</button>
+            <button id="btn-time-night" class="seg-btn" data-time="night">夜景</button>
           </div>
         </div>
       </div>
       <div class="pill-row">
-        <button id="btn-archive-toggle" class="icon-pill" title="快捷键 B">建筑档案</button>
-        <button id="btn-map-toggle" class="icon-pill" title="快捷键 M">村落地图</button>
+        <button id="btn-archive-toggle" class="icon-pill" title="快捷键 B">校园档案</button>
+        <button id="btn-map-toggle" class="icon-pill" title="快捷键 M">校园地图</button>
         <button id="btn-help-toggle" class="icon-pill" title="操作说明">操作指南</button>
       </div>
     </aside>
 
-    <!-- 5-Category Building Archive Drawer (B) -->
-    <section id="archive-card" class="archive-card hidden" aria-label="禾木村建筑分类档案">
+    <!-- 5-Category Campus Building Archive Drawer (B) -->
+    <section id="archive-card" class="archive-card hidden" aria-label="团结路校区建筑分类档案">
       <div class="info-card-header">
-        <span class="info-tag">建筑分类档案（A–E 五类）</span>
+        <span class="info-tag">校园建筑档案（A–E 五类 · 15 处）</span>
         <button id="btn-close-archive" class="close-btn" aria-label="关闭档案">×</button>
       </div>
       <div class="archive-filters" role="group" aria-label="建筑分类筛选">
         <button class="filter-chip active" data-cat="ALL">全部</button>
-        <button class="filter-chip" data-cat="A"><span class="cat-dot" style="background:#e69d45"></span>A 民居</button>
-        <button class="filter-chip" data-cat="B"><span class="cat-dot" style="background:#60a5fa"></span>B 民宿</button>
-        <button class="filter-chip" data-cat="C"><span class="cat-dot" style="background:#f472b6"></span>C 经营</button>
-        <button class="filter-chip" data-cat="D"><span class="cat-dot" style="background:#a3e635"></span>D 附属</button>
-        <button class="filter-chip" data-cat="E"><span class="cat-dot" style="background:#38bdf8"></span>E 公共</button>
+        <button class="filter-chip" data-cat="A"><span class="cat-dot" style="background:#e69d45"></span>A 教学</button>
+        <button class="filter-chip" data-cat="B"><span class="cat-dot" style="background:#60a5fa"></span>B 艺术</button>
+        <button class="filter-chip" data-cat="C"><span class="cat-dot" style="background:#f472b6"></span>C 生活</button>
+        <button class="filter-chip" data-cat="D"><span class="cat-dot" style="background:#a3e635"></span>D 体育</button>
+        <button class="filter-chip" data-cat="E"><span class="cat-dot" style="background:#38bdf8"></span>E 地标</button>
       </div>
       <div id="archive-list" class="archive-list"></div>
     </section>
 
-    <!-- Interactive 2D Hemu Village Map Radar (M) -->
-    <section id="minimap-card" class="minimap-card hidden" aria-label="禾木村落地图">
+    <!-- Interactive 2D Campus Map Radar (M) -->
+    <section id="minimap-card" class="minimap-card hidden" aria-label="团结路校区地图">
       <div class="info-card-header">
-        <span class="info-tag">禾木村地图（示意图 · 点击传送）</span>
+        <span class="info-tag">团结路校区地图（点击直达）</span>
         <button id="btn-close-map" class="close-btn" aria-label="关闭地图">×</button>
       </div>
       <canvas id="minimap-canvas" class="minimap-canvas"></canvas>
@@ -94,61 +100,62 @@
     <!-- Contextual Interaction Prompt -->
     <div id="interact-prompt" class="interact-prompt hidden">
       <span class="prompt-key">E</span>
-      <span id="interact-text">推开木门</span>
+      <span id="interact-text">查看建筑档案</span>
     </div>
 
     <!-- Seated Mode Banner -->
     <div id="seated-banner" class="seated-banner hidden">
-      <span id="seated-text">正在围炉赏雪</span>
+      <span id="seated-text">正在校园长椅小憩</span>
       <button id="btn-stand-up" class="stand-btn">起身 (WASD / E)</button>
     </div>
 
     <!-- Toast Notification -->
     <div id="toast" class="toast hidden"></div>
 
-    <!-- Cultural & Building Archive Detail Card -->
+    <!-- Campus Building Detail Card -->
     <section id="info-card" class="info-card hidden" aria-live="polite">
       <div class="info-card-header">
-        <span id="info-tag" class="info-tag">禾木风物</span>
+        <span id="info-tag" class="info-tag">团结路校区</span>
         <button id="btn-close-info" class="close-btn" aria-label="关闭">×</button>
       </div>
-      <h2 id="info-title" class="info-title">图瓦人木刻楞</h2>
+      <h2 id="info-title" class="info-title">综合教学主楼</h2>
       <p id="info-body" class="info-body"></p>
       <div id="info-actions" class="info-actions hidden">
-        <button id="btn-info-enter" class="info-enter-btn">推门进入室内</button>
+        <button id="btn-info-enter" class="info-enter-btn">前往漫游查看</button>
       </div>
     </section>
 
     <!-- Controls Help Drawer -->
     <section id="help-card" class="help-card hidden">
       <div class="info-card-header">
-        <span class="info-tag">漫游与建筑档案指南</span>
+        <span class="info-tag">校园漫游与精雕说明</span>
         <button id="btn-close-help" class="close-btn" aria-label="关闭">×</button>
       </div>
       <ul class="help-list">
         <li><strong>视角切换</strong>：按 <code>1</code> 沙盘鸟瞰 / <code>2</code> 第三人称 / <code>3</code> 第一人称</li>
-        <li><strong>建筑分类</strong>：按 <code>B</code> 打开 A–E 五类建筑档案，点击分类高亮标注，点击条目直达查看</li>
-        <li><strong>真实地形</strong>：圆盘展台切取真实禾木村地形（Copernicus 30m DEM）与 OSM 禾木河/路网/建筑点位</li>
+        <li><strong>建筑档案</strong>：按 <code>B</code> 打开 A–E 五类建筑档案，支持分类高亮与一键对焦</li>
+        <li><strong>模型精雕</strong>：基于 <code>团结路校区.glb</code> 剔除 255 万面异常高模，保留全部 4.66 万面实测校园结构并升级 PBR 材质与细部</li>
         <li><strong>角色移动</strong>：<code>W A S D</code> 或方向键行走，<code>Shift</code> 轻跑，<code>Space</code> 跳跃</li>
-        <li><strong>场景交互</strong>：靠近大门、火炉、建筑、马匹或观景台按 <code>E</code>（或点击提示条）</li>
+        <li><strong>场景交互</strong>：靠近主校门伸缩门、长椅或建筑按 <code>E</code>（或点击下方提示条）</li>
       </ul>
     </section>
 
-    <!-- Geographic Schematic & Attribution Notice -->
-    <div class="geo-notice" title="高程：Copernicus DEM GLO-30 (30m) · 河道/路网/建筑点位参考：© OpenStreetMap contributors">
-      示意图，非标准地图 · 地形 Copernicus 30m DEM · 河道/路网 © OSM
+    <!-- Subtle Model Attribution Badge -->
+    <div class="geo-notice" title="源模型：团结路校区.glb（90MB → 592KB 轻量化精雕）· 仿禾木村 v0.3.6 微缩圆盘沙盘管线">
+      团结路校区 3D 微缩沙盘 · 基于原 GLB 实测体量精雕优化（90MB → 轻量化单文件）
     </div>
 
     <!-- Bottom POI Quick Teleport Bar -->
-    <nav class="hud-bottom" aria-label="快捷景点传送">
+    <nav class="hud-bottom" aria-label="快捷地标传送">
       <div class="poi-bar">
         <button class="poi-btn" data-poi="overview">全景沙盘</button>
-        <button class="poi-btn" data-poi="bridge">禾木老桥</button>
-        <button class="poi-btn" data-poi="cabin1">火炉老屋</button>
-        <button class="poi-btn" data-poi="cabin1_in">进入主屋</button>
-        <button class="poi-btn" data-poi="cabin2_in">河畔茶屋</button>
-        <button class="poi-btn" data-poi="bonfire">雪地篝火</button>
-        <button class="poi-btn" data-poi="viewpoint">哈登观景台</button>
+        <button class="poi-btn" data-poi="main_gate">团结路校门</button>
+        <button class="poi-btn" data-poi="rotunda">圆形艺术剧场</button>
+        <button class="poi-btn" data-poi="main_building">综合主楼</button>
+        <button class="poi-btn" data-poi="u_complex">U形教学楼</button>
+        <button class="poi-btn" data-poi="corridor">七跨文化长廊</button>
+        <button class="poi-btn" data-poi="stadium">田径操场</button>
+        <button class="poi-btn" data-poi="basketball">双联篮球场</button>
       </div>
     </nav>
 

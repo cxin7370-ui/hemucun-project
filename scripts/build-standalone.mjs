@@ -33,7 +33,7 @@ if (!html.includes('</body>')) {
 }
 html = html.replace('</body>', () => `<script>\n${js}\n</script>\n  </body>`);
 
-const outPath = path.join(distDir, 'hemu_village_3d.html');
+const outPath = path.join(distDir, 'tuanjielu_campus_3d.html');
 fs.writeFileSync(outPath, html, 'utf8');
 console.log(`Built standalone HTML: ${outPath} (${fs.statSync(outPath).size} bytes)`);
 

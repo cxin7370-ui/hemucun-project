@@ -79,7 +79,7 @@ function getLightingPreset(season: Season, timeOfDay: TimeOfDay): LightingPreset
     hemiSky: season === 'winter' ? '#d4eaf7' : '#e0f1fa',
     hemiGround: season === 'winter' ? '#5e7a8c' : '#58694c',
     hemiIntensity: 1.05,
-    windowGlow: season === 'winter' ? 1.48 : 0.42,
+    windowGlow: 0.0,
     starsVisible: false,
   };
 }
@@ -89,38 +89,38 @@ export function buildAtmosphere(ctx: WorldContext): {
 } {
   // Directional Sunlight with crisp soft shadows
   const sun = new THREE.DirectionalLight('#fff7eb', 2.65);
-  sun.position.set(42, 54, 34);
+  sun.position.set(52, 68, 44);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -66;
-  sun.shadow.camera.right = 66;
-  sun.shadow.camera.top = 66;
-  sun.shadow.camera.bottom = -66;
+  sun.shadow.camera.left = -88;
+  sun.shadow.camera.right = 88;
+  sun.shadow.camera.top = 88;
+  sun.shadow.camera.bottom = -88;
   sun.shadow.camera.near = 10;
-  sun.shadow.camera.far = 175;
+  sun.shadow.camera.far = 230;
   sun.shadow.bias = -0.00045;
   ctx.scene.add(sun);
 
   // Subtle cool alpine backlight rim to sculpt the faceted snow peaks cleanly against the teal backdrop!
-  const rimLight = new THREE.DirectionalLight('#a8daf5', 0.52);
-  rimLight.position.set(-40, 32, -55);
+  const rimLight = new THREE.DirectionalLight('#a8daf5', 0.54);
+  rimLight.position.set(-48, 38, -68);
   ctx.scene.add(rimLight);
 
   const hemi = new THREE.HemisphereLight('#d6ecfa', '#557284', 1.02);
   ctx.scene.add(hemi);
 
-  const fog = new THREE.FogExp2('#467483', 0.0019);
+  const fog = new THREE.FogExp2('#467483', 0.0014);
   ctx.scene.fog = fog;
   ctx.scene.background = new THREE.Color('#467483');
 
   // 1. Weather Particle System (Snowflakes in Winter, Gold Leaves in Autumn, Petals in Spring)
-  const pCount = 480;
+  const pCount = 520;
   const pPos = new Float32Array(pCount * 3);
   const pSpeed = new Float32Array(pCount);
   for (let i = 0; i < pCount; i++) {
-    pPos[i * 3] = (Math.random() - 0.5) * 124;
-    pPos[i * 3 + 1] = Math.random() * 44;
-    pPos[i * 3 + 2] = (Math.random() - 0.5) * 124;
+    pPos[i * 3] = (Math.random() - 0.5) * 164;
+    pPos[i * 3 + 1] = Math.random() * 48;
+    pPos[i * 3 + 2] = (Math.random() - 0.5) * 164;
     pSpeed[i] = 1.6 + Math.random() * 2.2;
   }
   const pGeo = new THREE.BufferGeometry();

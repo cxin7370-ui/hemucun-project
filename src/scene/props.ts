@@ -805,16 +805,25 @@ function buildVillageSignposts(ctx: WorldContext, tex: TextureBundle) {
   }
 }
 
-/** Builds warm wooden village lamp posts along real Meilifeng Road, Youyifeng Road & bridgehead */
+/** Builds warm wooden village lamp posts with soft golden glow halos along real OSM streets */
 function buildLampPosts(ctx: WorldContext, tex: TextureBundle) {
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
   const bulbMat = new THREE.MeshStandardMaterial({
     color: '#ffe4a8',
     emissive: '#ffaa44',
-    emissiveIntensity: 0.85,
+    emissiveIntensity: 0.9,
     roughness: 0.2,
   });
   ctx.windowGlowMaterials.push(bulbMat);
+
+  const glowMat = new THREE.SpriteMaterial({
+    map: tex.warmGlow,
+    color: '#ffbe66',
+    transparent: true,
+    opacity: 0.24,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
 
   const spots: Array<[number, number]> = [
     [-8.2, 17.8],
@@ -837,28 +846,52 @@ function buildLampPosts(ctx: WorldContext, tex: TextureBundle) {
     arm.position.set(0.28, 2.95, 0);
     const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.26, 6), bulbMat);
     lantern.position.set(0.55, 2.78, 0);
-    g.add(post, arm, lantern);
+    const halo = new THREE.Sprite(glowMat);
+    halo.position.set(0.55, 2.76, 0);
+    halo.scale.set(2.3, 2.3, 1);
+    g.add(post, arm, lantern, halo);
     ctx.scene.add(g);
   }
 
+  // Soft warm glow halo over the central village snow bonfire (HM-D-05 at 0.8, 28.8)
+  const bfGlowMat = new THREE.SpriteMaterial({
+    map: tex.warmGlow,
+    color: '#ff8a34',
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const bfGlow = new THREE.Sprite(bfGlowMat);
+  bfGlow.position.set(0.8, getGroundHeight(0.8, 28.8) + 1.05, 28.8);
+  bfGlow.scale.set(5.4, 5.4, 1);
+  ctx.scene.add(bfGlow);
+
   ctx.timeListeners.push((timeOfDay: TimeOfDay) => {
-    bulbMat.emissiveIntensity = timeOfDay === 'night' ? 2.6 : timeOfDay === 'sunset' ? 1.8 : timeOfDay === 'dawn' ? 1.4 : 0.72;
+    bulbMat.emissiveIntensity =
+      timeOfDay === 'night' ? 2.8 : timeOfDay === 'sunset' ? 2.0 : timeOfDay === 'dawn' ? 1.5 : 0.9;
+    glowMat.opacity =
+      timeOfDay === 'night' ? 0.88 : timeOfDay === 'sunset' ? 0.65 : timeOfDay === 'dawn' ? 0.45 : 0.24;
+    bfGlowMat.opacity =
+      timeOfDay === 'night' ? 0.92 : timeOfDay === 'sunset' ? 0.72 : timeOfDay === 'dawn' ? 0.56 : 0.42;
   });
 }
 
 /**
- * High-Performance Instanced Dual Vegetation System tuned for R=62 Jewel-Box Real Hemu Diorama:
- * 1. Layered Siberian Spruces framing alpine pine flanks & village edges
+ * High-Performance Instanced Dual Vegetation & Alpine Boulders System tuned for R=62 Jewel-Box Real Hemu Diorama:
+ * 1. 96 Multi-Tone (3-Shade) Layered Siberian Spruces + Ground Contact Shadows
  * 2. Altay White Birches with delicate multi-twig frosted winter silhouettes + golden autumn foliage
- * 3. Spring/Summer Alpine Wildflowers
+ * 3. 38 Snow-Dusted Alpine Boulders & Low Frosted Shrubs framing outer snow sweeps & foothills
+ * 4. Spring/Summer Alpine Wildflowers
  */
 function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   const vegGroup = new THREE.Group();
   vegGroup.name = 'HemuVegetation';
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#4d3320', roughness: 0.9 });
-  const spruceMat = new THREE.MeshStandardMaterial({ color: '#275337', roughness: 0.85, flatShading: true });
-  const snowMat = new THREE.MeshStandardMaterial({ color: '#f4f8fc', roughness: 0.82, flatShading: true });
+  // Base white multiplier so per-instance 3-tone pine colors show cleanly across all 4 seasons!
+  const spruceMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.84, flatShading: true });
+  const snowMat = new THREE.MeshStandardMaterial({ color: '#f6fafe', roughness: 0.82, flatShading: true });
 
   const birchBarkMat = new THREE.MeshStandardMaterial({ map: tex.birchBark, roughness: 0.85 });
   const birchFoliageMat = new THREE.MeshStandardMaterial({ color: '#f0b835', roughness: 0.82, flatShading: true });
@@ -874,7 +907,7 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   const isSpotClear = (x: number, z: number, minEdge = 3.4) => {
     if (!isInsideIsland(x, z, minEdge)) return false;
     if (isInsideRiver(x, z)) return false;
-    if (distanceToNearestRoad(x, z) < 2.5) return false;
+    if (distanceToNearestRoad(x, z) < 2.6) return false;
     for (const [cx, cz, r] of keepClearSpots) {
       if (Math.hypot(x - cx, z - cz) < r) return false;
     }
@@ -882,28 +915,49 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   };
 
   const dummy = new THREE.Object3D();
+  const shadowSpots: Array<{ x: number; y: number; z: number; r: number }> = [];
 
-  // 1. Siberian Spruces (Instanced — 82 lush 3-tier alpine pines matching target diorama craft)
-  const spruces: Array<{ x: number; y: number; z: number; scale: number; ry: number }> = [];
-  for (let i = 0; i < 420 && spruces.length < 82; i++) {
+  // 1. Siberian Spruces (Instanced — 96 lush 3-tier alpine pines in 3 natural shades!)
+  const spruces: Array<{ x: number; y: number; z: number; scale: number; ry: number; shadeIdx: number }> = [];
+  for (let i = 0; i < 480 && spruces.length < 96; i++) {
     const angle = hash(i * 1.73) * Math.PI * 2;
     const isNorthSlope = i < 250;
-    const x = isNorthSlope ? (hash(i * 3.1) - 0.5) * 114 : Math.cos(angle) * (35 + hash(i * 5.7) * 22);
-    const z = isNorthSlope ? -3 - hash(i * 4.3) * 52 : Math.sin(angle) * (35 + hash(i * 6.1) * 22);
-    if (!isSpotClear(x, z, 3.2)) continue;
+    const isWestOuter = i >= 250 && i < 340;
+    let x: number, z: number;
+    if (isNorthSlope) {
+      x = (hash(i * 3.1) - 0.5) * 114;
+      z = -3 - hash(i * 4.3) * 52;
+    } else if (isWestOuter) {
+      // Gently accent the western & southwestern snow sweeps like user_style_target.png's framing pines!
+      x = -26 - hash(i * 5.3) * 30;
+      z = -12 + hash(i * 6.7) * 58;
+    } else {
+      x = Math.cos(angle) * (35 + hash(i * 5.7) * 22);
+      z = Math.sin(angle) * (35 + hash(i * 6.1) * 22);
+    }
+    if (!isSpotClear(x, z, 3.3)) continue;
     const y = getGroundHeight(x, z);
     if (y > 18.5) continue;
-    spruces.push({ x, y: y - 0.12, z, scale: 0.9 + hash(i * 9.1) * 0.88, ry: hash(i * 2.4) * Math.PI * 2 });
+    spruces.push({
+      x,
+      y: y - 0.12,
+      z,
+      scale: 0.9 + hash(i * 9.1) * 0.9,
+      ry: hash(i * 2.4) * Math.PI * 2,
+      shadeIdx: i % 3,
+    });
   }
+
+  let spruceConeInsts: THREE.InstancedMesh[] = [];
   if (spruces.length > 0) {
     const N = spruces.length;
     const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14, 0.24, 1.3, 6), trunkMat, N);
     const tiers = [
-      { y: 2.0, r: 1.62, h: 2.35 },
-      { y: 3.45, r: 1.24, h: 2.15 },
+      { y: 2.0, r: 1.64, h: 2.38 },
+      { y: 3.45, r: 1.25, h: 2.16 },
       { y: 4.75, r: 0.78, h: 1.8 },
     ];
-    const coneInsts = tiers.map((t) => {
+    spruceConeInsts = tiers.map((t) => {
       const m = new THREE.InstancedMesh(new THREE.ConeGeometry(t.r, t.h, 7), spruceMat, N);
       m.castShadow = true;
       m.receiveShadow = true;
@@ -916,6 +970,8 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     });
 
     spruces.forEach((sp, i) => {
+      shadowSpots.push({ x: sp.x, y: sp.y + 0.18, z: sp.z, r: 2.35 * sp.scale });
+
       dummy.position.set(sp.x, sp.y + 0.65 * sp.scale, sp.z);
       dummy.rotation.set(0, sp.ry, 0);
       dummy.scale.setScalar(sp.scale);
@@ -927,7 +983,7 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
         dummy.rotation.set(0, sp.ry, 0);
         dummy.scale.setScalar(sp.scale);
         dummy.updateMatrix();
-        coneInsts[ti].setMatrixAt(i, dummy.matrix);
+        spruceConeInsts[ti].setMatrixAt(i, dummy.matrix);
 
         dummy.position.set(sp.x, sp.y + (t.y + t.h * 0.34) * sp.scale, sp.z);
         dummy.updateMatrix();
@@ -937,7 +993,7 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
 
     trunkInst.instanceMatrix.needsUpdate = true;
     vegGroup.add(trunkInst);
-    coneInsts.forEach((m) => {
+    spruceConeInsts.forEach((m) => {
       m.instanceMatrix.needsUpdate = true;
       vegGroup.add(m);
     });
@@ -969,6 +1025,7 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     if (y > 9.0) continue;
 
     const scale = 0.85 + hash(i * 4.4) * 0.52;
+    shadowSpots.push({ x, y: y + 0.06, z, r: 1.15 * scale });
     const stems = i % 2 === 0 ? 2 : 1;
     for (let s = 0; s < stems; s++) {
       birchStems.push({
@@ -1014,7 +1071,6 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
       const ty = st.y + st.h;
       const tz = st.z + st.lz * st.h;
 
-      // Non-winter foliage puffs
       dummy.position.set(tx, ty + 0.25 * st.scale, tz);
       dummy.rotation.set(0, idx, 0);
       dummy.scale.setScalar(st.scale);
@@ -1026,7 +1082,6 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
       dummy.updateMatrix();
       birchCanopyInst!.setMatrixAt(idx * 2 + 1, dummy.matrix);
 
-      // 3 graceful upward-splayed winter twigs branching near crown
       for (let b = 0; b < 3; b++) {
         const az = (b * Math.PI * 2) / 3 + hash(st.seed + b * 7) * 0.8;
         const tilt = 0.48 + b * 0.12;
@@ -1049,7 +1104,6 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
         birchTwigsInst!.setMatrixAt(idx * 3 + b, dummy.matrix);
       }
 
-      // Delicate small hoarfrost tufts perched on upper forks
       dummy.rotation.set(0, st.seed, 0);
       dummy.position.set(tx + 0.22 * st.scale, ty + 0.36 * st.scale, tz - 0.14 * st.scale);
       dummy.scale.set(1.35 * st.scale, 0.55 * st.scale, 1.2 * st.scale);
@@ -1069,7 +1123,72 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     vegGroup.add(bTrunkInst, birchCanopyInst, birchTwigsInst, birchTuftInst);
   }
 
-  // 3. Spring & Summer Alpine Wildflower Clusters
+  // 3. Snow-Dusted Alpine Boulders & Low Frosted Shrubs (fills outer snow expanses organically!)
+  const boulderSpots: Array<{ x: number; y: number; z: number; s: number; ry: number }> = [];
+  for (let i = 0; i < 160 && boulderSpots.length < 38; i++) {
+    const a = hash(i * 3.77 + 19) * Math.PI * 2;
+    const r = 18 + hash(i * 6.43 + 5) * 39;
+    const bx = Math.cos(a) * r;
+    const bz = Math.sin(a) * r;
+    if (!isSpotClear(bx, bz, 3.6)) continue;
+    const by = getGroundHeight(bx, bz);
+    if (by > 14.5) continue;
+    const s = 0.65 + hash(i * 2.13) * 0.95;
+    boulderSpots.push({ x: bx, y: by - 0.05, z: bz, s, ry: hash(i * 5.1) * Math.PI * 2 });
+    shadowSpots.push({ x: bx, y: by + 0.05, z: bz, r: 1.45 * s });
+  }
+  if (boulderSpots.length > 0) {
+    const bGeo = new THREE.DodecahedronGeometry(0.62, 0);
+    const bMat = new THREE.MeshStandardMaterial({ color: '#6b7780', roughness: 0.88, flatShading: true });
+    const bInst = new THREE.InstancedMesh(bGeo, bMat, boulderSpots.length);
+    bInst.castShadow = true;
+    bInst.receiveShadow = true;
+    const bSnowInst = new THREE.InstancedMesh(bGeo, snowMat, boulderSpots.length);
+    ctx.snowMeshes.push(bSnowInst);
+
+    boulderSpots.forEach((bp, idx) => {
+      dummy.position.set(bp.x, bp.y + 0.16 * bp.s, bp.z);
+      dummy.rotation.set(0.15, bp.ry, 0.1);
+      dummy.scale.set(bp.s * 1.25, bp.s * 0.68, bp.s * 0.96);
+      dummy.updateMatrix();
+      bInst.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(bp.x, bp.y + 0.34 * bp.s, bp.z);
+      dummy.scale.set(bp.s * 1.05, bp.s * 0.42, bp.s * 0.82);
+      dummy.updateMatrix();
+      bSnowInst.setMatrixAt(idx, dummy.matrix);
+    });
+    bInst.instanceMatrix.needsUpdate = true;
+    bSnowInst.instanceMatrix.needsUpdate = true;
+    vegGroup.add(bInst, bSnowInst);
+  }
+
+  // 4. Instanced Radial Ground Contact Shadows under EVERY spruce, birch & alpine boulder (1 draw call!)
+  if (shadowSpots.length > 0) {
+    const shGeo = new THREE.PlaneGeometry(2, 2);
+    shGeo.rotateX(-Math.PI / 2);
+    const shMat = new THREE.MeshBasicMaterial({
+      map: tex.contactShadow,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const shInst = new THREE.InstancedMesh(shGeo, shMat, shadowSpots.length);
+    shadowSpots.forEach((sp, idx) => {
+      dummy.position.set(sp.x, sp.y + 0.04, sp.z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(sp.r, 1, sp.r);
+      dummy.updateMatrix();
+      shInst.setMatrixAt(idx, dummy.matrix);
+    });
+    shInst.instanceMatrix.needsUpdate = true;
+    vegGroup.add(shInst);
+  }
+
+  // 5. Spring & Summer Alpine Wildflower Clusters
   const flowerCount = 150;
   const flowerGeo = new THREE.DodecahedronGeometry(0.14, 0);
   const flowerMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
@@ -1097,11 +1216,21 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true;
   vegGroup.add(flowers);
 
+  // Per-season 3-tone spruce shade palettes (deep cold pine / rich spruce / sunlit alpine olive)
+  const spruceShadesBySeason: Record<Season, [THREE.Color, THREE.Color, THREE.Color]> = {
+    winter: [new THREE.Color('#1c422c'), new THREE.Color('#285738'), new THREE.Color('#3c683d')],
+    autumn: [new THREE.Color('#23462c'), new THREE.Color('#345c34'), new THREE.Color('#5c6c34')],
+    spring: [new THREE.Color('#2a5c38'), new THREE.Color('#397445'), new THREE.Color('#528748')],
+    summer: [new THREE.Color('#1a4a2a'), new THREE.Color('#266035'), new THREE.Color('#3b733b')],
+  };
+
   const applyVegSeason = (season: Season) => {
     const isWinter = season === 'winter';
-    spruceMat.color.set(
-      season === 'winter' ? '#244d34' : season === 'autumn' ? '#2c5433' : season === 'spring' ? '#367042' : '#1f5a30'
-    );
+    const shades = spruceShadesBySeason[season];
+    for (const m of spruceConeInsts) {
+      spruces.forEach((sp, i) => m.setColorAt(i, shades[sp.shadeIdx]));
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
     birchFoliageMat.color.set(
       season === 'autumn' ? '#f0ac2b' : season === 'spring' ? '#95cf53' : '#4fa347'
     );
@@ -1116,17 +1245,48 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   ctx.scene.add(vegGroup);
 }
 
-/** Rustic split-rail wooden courtyard fences framing Hero Cabin 1 & Hero Cabin 2 compounds */
+/** Rustic split-rail wooden courtyard fences & stacked birch firewood piles framing Old Village yards */
 function buildVillageFences(ctx: WorldContext, tex: TextureBundle) {
   const group = new THREE.Group();
   const logMat = new THREE.MeshStandardMaterial({ map: tex.logWoodDark, roughness: 0.85 });
   const snowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84 });
+  const fwMat = new THREE.MeshStandardMaterial({ map: tex.firewoodEnds, roughness: 0.9 });
 
-  // Courtyard fence behind/beside HM-A-01 (图瓦火炉老屋 at 8.8, 27.5)
-  addFenceSegment(group, ctx, logMat, snowMat, 4.6, 32.0, 13.4, 32.0);
-  addFenceSegment(group, ctx, logMat, snowMat, 13.4, 32.0, 13.4, 25.4);
+  // Courtyard fence behind/beside HM-A-01 (图瓦火炉老屋 at 8.8, 27.5 — open to SW bonfire yard!)
+  addFenceSegment(group, ctx, logMat, snowMat, 13.4, 31.6, 13.4, 24.4);
+  addFenceSegment(group, ctx, logMat, snowMat, 7.6, 23.2, 13.4, 24.4);
   // Courtyard fence edging HM-C-01 (河畔茶屋 at 11.4, 10.6) rear/east terrace
   addFenceSegment(group, ctx, logMat, snowMat, 15.2, 7.6, 17.2, 13.8);
+  // Courtyard fence framing HM-A-02 (老村南巷传统木刻楞 at 18.8, 33.8)
+  addFenceSegment(group, ctx, logMat, snowMat, 14.8, 37.8, 22.8, 37.2);
+  addFenceSegment(group, ctx, logMat, snowMat, 22.8, 37.2, 23.4, 31.8);
+  // Courtyard fence framing HM-A-03 (西河湾图瓦老宅 at -5.5, 34.8)
+  addFenceSegment(group, ctx, logMat, snowMat, -9.8, 37.8, -1.6, 38.2);
+  // Courtyard fence along HM-A-04 / HM-B-01 eastern village edge
+  addFenceSegment(group, ctx, logMat, snowMat, 30.8, 25.2, 37.2, 26.0);
+
+  // Stacked winter birch firewood piles tucked beside village fences
+  const woodPiles: Array<[number, number, number]> = [
+    [5.6, 31.3, 0.05],
+    [21.6, 36.4, -0.3],
+    [-8.4, 36.8, 0.2],
+    [29.5, 24.5, 0.15],
+  ];
+  for (const [wx, wz, ry] of woodPiles) {
+    const wy = getGroundHeight(wx, wz);
+    const pg = new THREE.Group();
+    pg.position.set(wx, wy, wz);
+    pg.rotation.y = ry;
+    const stack = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.88, 0.72), fwMat);
+    stack.position.y = 0.44;
+    stack.castShadow = true;
+    stack.receiveShadow = true;
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.14, 0.78), snowMat);
+    cap.position.y = 0.94;
+    ctx.snowMeshes.push(cap);
+    pg.add(stack, cap);
+    group.add(pg);
+  }
 
   ctx.scene.add(group);
 }

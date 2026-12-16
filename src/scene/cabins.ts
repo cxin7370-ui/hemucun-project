@@ -216,9 +216,9 @@ function addPitchedRoofWithSnow(
     const blobCount = Math.max(6, Math.round(roofLenZ * 1.4));
     for (let i = 0; i < blobCount; i++) {
       const bz = -roofLenZ * 0.46 + (i / (blobCount - 1)) * (roofLenZ * 0.92);
-      const r = 0.24 + ((i * 37) % 10) * 0.015;
+      const r = 0.28 + ((i * 37) % 10) * 0.017;
       const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 6, 4), mats.snow);
-      blob.scale.set(0.85, 0.72 + (i % 3) * 0.14, 1.15);
+      blob.scale.set(0.92, 0.8 + (i % 3) * 0.14, 1.2);
       blob.position.set(eaveX, eaveY - (i % 2) * 0.06, bz);
       blob.castShadow = true;
       snowGroup.add(blob);
@@ -1940,6 +1940,69 @@ export function buildAllCabins(ctx: WorldContext, tex: TextureBundle): CabinHand
 
   // 4. Batch all static building sub-meshes by shared material (slashing ~2,800 draw calls -> ~25!)
   batchStaticObjects(ctx.scene.children.slice(startChildIdx), ctx, 'BatchedBuildings');
+
+  // 4.5 Grounding AO Contact Shadows under every building + Warm Porch/Balcony Glow Halos!
+  const grounded = HEMU_BUILDINGS.filter(
+    (b) => b.subtype !== 'bridge_main' && b.subtype !== 'bridge_foot' && b.subtype !== 'bonfire_yard'
+  );
+  if (grounded.length > 0) {
+    const shGeo = new THREE.PlaneGeometry(1, 1);
+    shGeo.rotateX(-Math.PI / 2);
+    const shMat = new THREE.MeshBasicMaterial({
+      map: tex.contactShadow,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const bShadowInst = new THREE.InstancedMesh(shGeo, shMat, grounded.length);
+    const sDummy = new THREE.Object3D();
+    grounded.forEach((b, idx) => {
+      const gy = getGroundHeight(b.x, b.z);
+      sDummy.position.set(b.x, gy + 0.06, b.z);
+      sDummy.rotation.set(0, b.rotY, 0);
+      sDummy.scale.set(b.W * 1.48, 1, b.D * 1.56);
+      sDummy.updateMatrix();
+      bShadowInst.setMatrixAt(idx, sDummy.matrix);
+    });
+    bShadowInst.instanceMatrix.needsUpdate = true;
+    ctx.scene.add(bShadowInst);
+  }
+
+  const porchGlowMat = new THREE.SpriteMaterial({
+    map: tex.warmGlow,
+    color: '#ffb754',
+    transparent: true,
+    opacity: 0.28,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  for (const b of HEMU_BUILDINGS) {
+    if (b.category !== 'A' && b.category !== 'B' && b.category !== 'C' && b.subtype !== 'visitor_kiosk') {
+      continue;
+    }
+    const gy = getGroundHeight(b.x, b.z);
+    const fx = b.x + Math.sin(b.rotY) * (b.D * 0.56);
+    const fz = b.z + Math.cos(b.rotY) * (b.D * 0.56);
+
+    const halo = new THREE.Sprite(porchGlowMat);
+    halo.position.set(fx, gy + 2.35, fz);
+    halo.scale.set(3.8, 3.4, 1);
+    ctx.scene.add(halo);
+
+    if (b.category === 'B') {
+      const upperHalo = new THREE.Sprite(porchGlowMat);
+      upperHalo.position.set(fx, gy + 4.9, fz);
+      upperHalo.scale.set(4.4, 3.8, 1);
+      ctx.scene.add(upperHalo);
+    }
+  }
+  ctx.timeListeners.push((timeOfDay) => {
+    porchGlowMat.opacity =
+      timeOfDay === 'night' ? 0.92 : timeOfDay === 'sunset' ? 0.72 : timeOfDay === 'dawn' ? 0.48 : 0.28;
+  });
 
   // 5. Floating 3D Category Highlight Beacons (shared geometry + 5 MeshBasicMaterials -> 0 extra PBR shaders!)
   interface BeaconItem {

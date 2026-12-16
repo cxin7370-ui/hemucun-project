@@ -30,6 +30,8 @@ export interface TextureBundle {
   firewoodEnds: THREE.CanvasTexture;
   tapestry: THREE.CanvasTexture;
   mountainArt: THREE.CanvasTexture;
+  contactShadow: THREE.CanvasTexture;
+  warmGlow: THREE.CanvasTexture;
 }
 
 export function createTextureBundle(): TextureBundle {
@@ -315,6 +317,32 @@ export function createTextureBundle(): TextureBundle {
   }
   const mountainArt = finalizeTex(mc, 1, 1, true);
 
+  // 9. Soft radial ground contact shadow disc (AO grounding under cabins, trees, boulders)
+  const [shc, shctx] = makeCanvas(128, 128);
+  const sGrad = shctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  sGrad.addColorStop(0, 'rgba(14, 30, 46, 0.56)');
+  sGrad.addColorStop(0.48, 'rgba(18, 36, 54, 0.30)');
+  sGrad.addColorStop(0.82, 'rgba(22, 42, 62, 0.08)');
+  sGrad.addColorStop(1, 'rgba(22, 42, 62, 0)');
+  shctx.fillStyle = sGrad;
+  shctx.fillRect(0, 0, 128, 128);
+  const contactShadow = new THREE.CanvasTexture(shc);
+  contactShadow.colorSpace = THREE.SRGBColorSpace;
+  contactShadow.needsUpdate = true;
+
+  // 10. Soft additive warm golden halo for windows, porch lanterns & snow bonfire
+  const [gc, gctx] = makeCanvas(128, 128);
+  const gGrad = gctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gGrad.addColorStop(0, 'rgba(255, 224, 150, 0.95)');
+  gGrad.addColorStop(0.32, 'rgba(255, 166, 68, 0.48)');
+  gGrad.addColorStop(0.7, 'rgba(255, 120, 32, 0.12)');
+  gGrad.addColorStop(1, 'rgba(255, 110, 20, 0)');
+  gctx.fillStyle = gGrad;
+  gctx.fillRect(0, 0, 128, 128);
+  const warmGlow = new THREE.CanvasTexture(gc);
+  warmGlow.colorSpace = THREE.SRGBColorSpace;
+  warmGlow.needsUpdate = true;
+
   return {
     logWood,
     logWoodDark,
@@ -326,5 +354,7 @@ export function createTextureBundle(): TextureBundle {
     firewoodEnds,
     tapestry,
     mountainArt,
+    contactShadow,
+    warmGlow,
   };
 }

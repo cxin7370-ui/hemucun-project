@@ -204,26 +204,43 @@ export function getGroundHeight(x: number, z: number): number {
 
   let h = 0.45 + demH * (0.18 + 0.56 * rimTaper);
 
-  // Iconic twin faceted Altay snow peaks framing the northern Hemu valley (matches user_style_target.png!)
-  if (z < -8) {
-    const northMask = smoothstep(-8, -24, z);
-    // Distinct NW & NE faceted peaks with a graceful saddle pass between them (well inside R=62 so slopes taper cleanly!)
-    const nwPeak = Math.exp(-((x + 24) ** 2 / 245 + (z + 40) ** 2 / 145)) * 18.5;
-    const nePeak = Math.exp(-((x - 19) ** 2 / 260 + (z + 37) ** 2 / 155)) * 20.5;
-    const saddle = Math.exp(-((x + 2) ** 2 / 420 + (z + 42) ** 2 / 120)) * 6.5;
-    const facet = (hash2(Math.floor(x * 0.25), Math.floor(z * 0.25)) - 0.5) * 1.9 * northMask;
-    h += (nwPeak + nePeak + saddle + facet) * (0.12 + 0.88 * rimTaper);
+  // Iconic sharp-faceted twin Altay snow peaks with crisp ridge creases (matches user_style_target.png!)
+  if (z < -7) {
+    const northMask = smoothstep(-7, -21, z);
+
+    // NW Peak (-22, -37) — sharp pyramidal facet cone + crisp radiating ridge spines
+    const dx1 = (x + 22) * 0.92;
+    const dz1 = (z + 37) * 1.18;
+    const d1 = Math.hypot(dx1, dz1);
+    const nwCone = Math.pow(Math.max(0, 1 - d1 / 26.5), 1.18) * 19.8;
+    const nwRidgeSW = Math.exp(-Math.abs((x + 22) * 0.62 - (z + 37) * 0.78) / 4.2) * Math.max(0, 1 - d1 / 25) * 3.8;
+    const nwRidgeSE = Math.exp(-Math.abs((x + 22) * 0.68 + (z + 37) * 0.73) / 4.4) * Math.max(0, 1 - d1 / 24) * 3.4;
+
+    // NE Peak (+19, -35) — slightly taller sharp twin peak with angular ridge ribs
+    const dx2 = (x - 19) * 0.88;
+    const dz2 = (z + 35) * 1.14;
+    const d2 = Math.hypot(dx2, dz2);
+    const neCone = Math.pow(Math.max(0, 1 - d2 / 27.5), 1.16) * 21.8;
+    const neRidgeSW = Math.exp(-Math.abs((x - 19) * 0.72 - (z + 35) * 0.69) / 4.3) * Math.max(0, 1 - d2 / 25) * 3.8;
+    const neRidgeSE = Math.exp(-Math.abs((x - 19) * 0.58 + (z + 35) * 0.81) / 4.5) * Math.max(0, 1 - d2 / 25) * 3.5;
+
+    // Crisp alpine saddle pass connecting NW & NE peaks
+    const saddle = Math.exp(-((x + 1.5) ** 2 / 340 + (z + 40) ** 2 / 95)) * 7.8;
+
+    const peakVal = Math.max(nwCone + nwRidgeSW + nwRidgeSE, neCone + neRidgeSW + neRidgeSE, saddle);
+    const facet = (hash2(Math.floor(x * 0.24), Math.floor(z * 0.24)) - 0.5) * 1.65 * northMask;
+    h += (peakVal + facet) * (0.1 + 0.9 * rimTaper);
   }
 
-  // Subtle low-poly ground undulation on valley floor
-  h += (hash2(Math.floor(x * 0.28 + 3), Math.floor(z * 0.28 + 7)) - 0.5) * 0.16;
+  // Gentle organic snowdrift undulation across the valley floor
+  h += Math.sin(x * 0.085 + z * 0.06) * 0.14 + (hash2(Math.floor(x * 0.26 + 3), Math.floor(z * 0.26 + 7)) - 0.5) * 0.14;
 
   // Carve real OSM Hemu River main & branch channels cleanly
   const rq = getRiverQuery(x, z);
   const bankOuter = rq.halfWidth + 2.6;
   if (rq.dist < bankOuter) {
     const carve = 1 - smoothstep(rq.halfWidth * 0.52, bankOuter, rq.dist);
-    const targetBed = rq.waterY - (rq.isBranch ? 0.72 : 1.05);
+    const targetBed = rq.waterY - (rq.isBranch ? 0.74 : 1.12);
     h = h * (1 - carve) + Math.min(h, targetBed) * carve;
   }
 
@@ -232,12 +249,12 @@ export function getGroundHeight(x: number, z: number): number {
 
 /** Distance factor (0..1) to real OSM village roads, riverside boardwalks & Haden viewpoint trail */
 export function getPathFactor(x: number, z: number): number {
-  const bestMain = minDistToBoundedList(x, z, ALL_MAIN_ROADS, 2.4);
+  const bestMain = minDistToBoundedList(x, z, ALL_MAIN_ROADS, 2.5);
   let bestTrail = minDistToBoundedList(x, z, ALL_BOARDWALKS, 1.8);
   bestTrail = Math.min(bestTrail, minDistToBoundedList(x, z, ALL_TRAILS, bestTrail));
 
-  const fMain = 1 - smoothstep(1.05, 2.05, bestMain);
-  const fTrail = (1 - smoothstep(0.65, 1.45, bestTrail)) * 0.78;
+  const fMain = 1 - smoothstep(1.15, 2.25, bestMain);
+  const fTrail = (1 - smoothstep(0.65, 1.45, bestTrail)) * 0.82;
   return Math.max(fMain, fTrail);
 }
 
@@ -249,8 +266,12 @@ export function distanceToNearestRoad(x: number, z: number): number {
 interface TerrainSeasonPalette {
   ground: THREE.Color;
   path: THREE.Color;
+  roadRibbon: THREE.Color;
+  roadEdge: THREE.Color;
   mountainFlank: THREE.Color;
+  mountainSunlit: THREE.Color;
   mountainSnow: THREE.Color;
+  mountainShadowSnow: THREE.Color;
   riverBed: THREE.Color;
   plinthSide: THREE.Color;
   waterColor: THREE.Color;
@@ -260,46 +281,62 @@ interface TerrainSeasonPalette {
 
 const SEASON_PALETTES: Record<Season, TerrainSeasonPalette> = {
   winter: {
-    ground: new THREE.Color('#f2f6fa'),
-    path: new THREE.Color('#8e9ca8'),
-    mountainFlank: new THREE.Color('#2f533c'),
-    mountainSnow: new THREE.Color('#f7fbff'),
-    riverBed: new THREE.Color('#5a7582'),
+    ground: new THREE.Color('#f3f7fb'),
+    path: new THREE.Color('#6f7e8a'),
+    roadRibbon: new THREE.Color('#53616e'),
+    roadEdge: new THREE.Color('#8e9da9'),
+    mountainFlank: new THREE.Color('#234733'),
+    mountainSunlit: new THREE.Color('#667b42'),
+    mountainSnow: new THREE.Color('#fafdff'),
+    mountainShadowSnow: new THREE.Color('#b9d4e6'),
+    riverBed: new THREE.Color('#3d5e6b'),
     plinthSide: new THREE.Color('#dce6ef'),
-    waterColor: new THREE.Color('#5fb2c9'),
-    iceOpacity: 0.68,
-    snowLineY: 6.8,
+    waterColor: new THREE.Color('#288ca6'),
+    iceOpacity: 0.92,
+    snowLineY: 6.4,
   },
   autumn: {
-    ground: new THREE.Color('#b69856'),
-    path: new THREE.Color('#8f7554'),
-    mountainFlank: new THREE.Color('#6a6e37'),
-    mountainSnow: new THREE.Color('#eef4f8'),
-    riverBed: new THREE.Color('#6b776e'),
+    ground: new THREE.Color('#b89a58'),
+    path: new THREE.Color('#856c4c'),
+    roadRibbon: new THREE.Color('#7f684c'),
+    roadEdge: new THREE.Color('#9f8760'),
+    mountainFlank: new THREE.Color('#5d6431'),
+    mountainSunlit: new THREE.Color('#a88538'),
+    mountainSnow: new THREE.Color('#eff5fa'),
+    mountainShadowSnow: new THREE.Color('#c2d4e0'),
+    riverBed: new THREE.Color('#5a6a60'),
     plinthSide: new THREE.Color('#c9bda3'),
-    waterColor: new THREE.Color('#3b9da8'),
+    waterColor: new THREE.Color('#2e96a6'),
     iceOpacity: 0.0,
-    snowLineY: 13.8,
+    snowLineY: 13.5,
   },
   spring: {
     ground: new THREE.Color('#7eb35d'),
-    path: new THREE.Color('#9c8666'),
-    mountainFlank: new THREE.Color('#3d6d43'),
-    mountainSnow: new THREE.Color('#f0f6fb'),
-    riverBed: new THREE.Color('#6d7a72'),
+    path: new THREE.Color('#927c5e'),
+    roadRibbon: new THREE.Color('#8a7457'),
+    roadEdge: new THREE.Color('#9d926c'),
+    mountainFlank: new THREE.Color('#35663e'),
+    mountainSunlit: new THREE.Color('#6c8c47'),
+    mountainSnow: new THREE.Color('#f2f8fd'),
+    mountainShadowSnow: new THREE.Color('#c6dceb'),
+    riverBed: new THREE.Color('#5c6f65'),
     plinthSide: new THREE.Color('#cfd8cc'),
-    waterColor: new THREE.Color('#47a8be'),
+    waterColor: new THREE.Color('#3aa3b8'),
     iceOpacity: 0.0,
     snowLineY: 14.5,
   },
   summer: {
-    ground: new THREE.Color('#5a9246'),
-    path: new THREE.Color('#9e8867'),
-    mountainFlank: new THREE.Color('#2b5c34'),
+    ground: new THREE.Color('#599145'),
+    path: new THREE.Color('#917c5d'),
+    roadRibbon: new THREE.Color('#877154'),
+    roadEdge: new THREE.Color('#7c865b'),
+    mountainFlank: new THREE.Color('#265730'),
+    mountainSunlit: new THREE.Color('#4f7a3c'),
     mountainSnow: new THREE.Color('#edf4fa'),
-    riverBed: new THREE.Color('#63726c'),
+    mountainShadowSnow: new THREE.Color('#c4d9e8'),
+    riverBed: new THREE.Color('#516660'),
     plinthSide: new THREE.Color('#c8d4c6'),
-    waterColor: new THREE.Color('#2d95ab'),
+    waterColor: new THREE.Color('#248ea6'),
     iceOpacity: 0.0,
     snowLineY: 16.5,
   },
@@ -320,7 +357,6 @@ function buildRiverRibbonGeometry(pts: Pt2[], ys: number[], halfWidth: number, y
     const len = Math.hypot(tx, tz) || 1;
     tx /= len;
     tz /= len;
-    // Perpendicular normal in XZ
     const nx = -tz;
     const nz = tx;
     const wy = ys[i] + yBoost;
@@ -359,6 +395,167 @@ function buildRiverRibbonGeometry(pts: Pt2[], ys: number[], halfWidth: number, y
   return geo;
 }
 
+/**
+ * Builds sculpted jagged white winter shore-ice shelves clinging to BOTH banks of the Hemu River,
+ * leaving a vivid flowing emerald-blue open-water channel right down the middle!
+ */
+function buildShoreIceGeometry(pts: Pt2[], ys: number[], halfWidth: number): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const indices: number[] = [];
+  let vertBase = 0;
+
+  for (const side of [-1, 1]) {
+    const ringCount = pts.length;
+    for (let i = 0; i < ringCount; i++) {
+      const [cx, cz] = pts[i];
+      const pPrev = pts[Math.max(0, i - 1)];
+      const pNext = pts[Math.min(ringCount - 1, i + 1)];
+      let tx = pNext[0] - pPrev[0];
+      let tz = pNext[1] - pPrev[1];
+      const len = Math.hypot(tx, tz) || 1;
+      tx /= len;
+      tz /= len;
+      const nx = -tz;
+      const nz = tx;
+      const wy = ys[i] + 0.06;
+
+      // Jagged organic shore-ice reach (leaves 45-65% center channel open emerald water!)
+      const jag = 0.24 + hash2(i * 3.7, side * 11.3) * 0.36;
+      const innerOff = side * halfWidth * (1 - jag);
+      const outerOff = side * (halfWidth + 0.65);
+
+      const pairs: Array<[number, number, number]> = [
+        [cx + nx * innerOff, wy, cz + nz * innerOff],
+        [cx + nx * outerOff, wy + 0.08, cz + nz * outerOff],
+      ];
+      for (let [x, y, z] of pairs) {
+        const r = Math.hypot(x, z);
+        const maxR = ISLAND_RADIUS - 0.5;
+        if (r > maxR) {
+          const s = maxR / r;
+          x *= s;
+          z *= s;
+        }
+        positions.push(x, y, z);
+      }
+    }
+
+    for (let i = 0; i < ringCount - 1; i++) {
+      const a = vertBase + i * 2;
+      const b = a + 1;
+      const c = vertBase + (i + 1) * 2;
+      const d = c + 1;
+      if (side > 0) {
+        indices.push(a, c, b, b, c, d);
+      } else {
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    vertBase += ringCount * 2;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds crisp smooth curved cleared-road ribbons along real OSM village streets
+ * (Meilifeng Road, Youyifeng Road, Bridgehead approaches) so roads weave visibly between cabins
+ * just like user_style_target.png — in ONE single draw call!
+ */
+function buildClearedRoadRibbons(polylines: Pt2[][], halfWidth = 1.18): {
+  geo: THREE.BufferGeometry;
+  uProfile: Float32Array;
+} {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const uList: number[] = [];
+  const indices: number[] = [];
+  let vertBase = 0;
+
+  for (const rawPts of polylines) {
+    if (rawPts.length < 2) continue;
+
+    // Resample into crisp ~1.6-unit terrain-conforming sub-segments, splitting cleanly across river/edge gaps
+    const runs: Pt2[][] = [];
+    let currentRun: Pt2[] = [];
+
+    for (let i = 0; i < rawPts.length - 1; i++) {
+      const [x0, z0] = rawPts[i];
+      const [x1, z1] = rawPts[i + 1];
+      const segLen = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.ceil(segLen / 1.6));
+      for (let s = 0; s <= steps; s++) {
+        if (i > 0 && s === 0) continue;
+        const t = s / steps;
+        const px = x0 + (x1 - x0) * t;
+        const pz = z0 + (z1 - z0) * t;
+        const rq = getRiverQuery(px, pz);
+        const inside = isInsideIsland(px, pz, 2.8) && rq.dist > rq.halfWidth + 0.9 && getGroundHeight(px, pz) < 7.2;
+        if (inside) {
+          currentRun.push([px, pz]);
+        } else if (currentRun.length >= 2) {
+          runs.push(currentRun);
+          currentRun = [];
+        } else {
+          currentRun = [];
+        }
+      }
+    }
+    if (currentRun.length >= 2) runs.push(currentRun);
+
+    const crossUs = [-1.0, -0.68, 0.0, 0.68, 1.0];
+    const stride = crossUs.length;
+
+    for (const run of runs) {
+      for (let i = 0; i < run.length; i++) {
+        const [cx, cz] = run[i];
+        const pPrev = run[Math.max(0, i - 1)];
+        const pNext = run[Math.min(run.length - 1, i + 1)];
+        let tx = pNext[0] - pPrev[0];
+        let tz = pNext[1] - pPrev[1];
+        const len = Math.hypot(tx, tz) || 1;
+        tx /= len;
+        tz /= len;
+        const nx = -tz;
+        const nz = tx;
+
+        for (let j = 0; j < stride; j++) {
+          const u = crossUs[j];
+          const x = cx + nx * u * halfWidth;
+          const z = cz + nz * u * halfWidth;
+          const edgeDrop = Math.abs(u) > 0.95 ? 0.05 : 0.15;
+          const y = getGroundHeight(x, z) + edgeDrop;
+          positions.push(x, y, z);
+          colors.push(1, 1, 1);
+          uList.push(Math.abs(u));
+        }
+      }
+
+      for (let i = 0; i < run.length - 1; i++) {
+        for (let j = 0; j < stride - 1; j++) {
+          const a = vertBase + i * stride + j;
+          const b = a + 1;
+          const c = vertBase + (i + 1) * stride + j;
+          const d = c + 1;
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+      vertBase += run.length * stride;
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return { geo, uProfile: new Float32Array(uList) };
+}
+
 export function buildTerrain(ctx: WorldContext): {
   waterMesh: THREE.Mesh;
   iceCrustMesh: THREE.Mesh;
@@ -367,7 +564,7 @@ export function buildTerrain(ctx: WorldContext): {
   terrainGroup.name = 'HemuRealGeoExhibitionDisc';
 
   // 1. Polar-grid top terrain mesh clipped cleanly to circular exhibition plinth (Option-A style!)
-  const radialSegs = 58;
+  const radialSegs = 60;
   const angularSegs = 96;
   const positions: number[] = [];
   const indices: number[] = [];
@@ -479,48 +676,66 @@ export function buildTerrain(ctx: WorldContext): {
   bottomCap.position.y = rimBottomY;
   terrainGroup.add(bottomCap);
 
-  // 3. Real OSM Hemu River Water Surface (Main Channel + Western Braided Channel)
+  // 2.5 Crisp Cleared Dark-Slate OSM Village Road Ribbons (Meilifeng / Youyifeng / Bridge approaches!)
+  const roadPolys = hemuGeo.roads.main.map((r) => r.pts as Pt2[]);
+  const { geo: roadGeo, uProfile: roadU } = buildClearedRoadRibbons(roadPolys, 1.32);
+  const roadMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.88,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.receiveShadow = true;
+  roadMesh.castShadow = false;
+  terrainGroup.add(roadMesh);
+
+  // 3. Real OSM Hemu River Emerald Water Surface (Main Channel + Western Braided Channel)
   const waterMat = new THREE.MeshStandardMaterial({
     color: SEASON_PALETTES.winter.waterColor,
-    roughness: 0.14,
-    metalness: 0.14,
+    roughness: 0.12,
+    metalness: 0.18,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.92,
   });
-  const mainWaterGeo = buildRiverRibbonGeometry(RIVER_MAIN_PTS, RIVER_MAIN_Y, 3.6, 0);
+  const mainWaterGeo = buildRiverRibbonGeometry(RIVER_MAIN_PTS, RIVER_MAIN_Y, 3.65, 0);
   const waterMesh = new THREE.Mesh(mainWaterGeo, waterMat);
   waterMesh.receiveShadow = true;
   terrainGroup.add(waterMesh);
 
-  const branchWaterGeo = buildRiverRibbonGeometry(RIVER_BRANCH_PTS, RIVER_BRANCH_Y, 2.2, -0.02);
+  const branchWaterGeo = buildRiverRibbonGeometry(RIVER_BRANCH_PTS, RIVER_BRANCH_Y, 2.25, -0.02);
   const branchWaterMesh = new THREE.Mesh(branchWaterGeo, waterMat);
   branchWaterMesh.receiveShadow = true;
   terrainGroup.add(branchWaterMesh);
 
-  // 4. Winter Semi-Frozen Ice Crust along real river channels
+  // 4. Sculpted Jagged Winter Shore-Ice Shelves clinging to BOTH riverbanks (leaving emerald center stream!)
   const iceMat = new THREE.MeshStandardMaterial({
-    color: '#dff3fc',
-    roughness: 0.1,
-    metalness: 0.18,
+    color: '#eef8ff',
+    roughness: 0.22,
+    metalness: 0.12,
     transparent: true,
-    opacity: 0.56,
-  });
-  const iceCrustMesh = new THREE.Mesh(mainWaterGeo.clone(), iceMat);
-  iceCrustMesh.position.y = 0.04;
-  terrainGroup.add(iceCrustMesh);
-
-  const branchIceMesh = new THREE.Mesh(branchWaterGeo.clone(), iceMat);
-  branchIceMesh.position.y = 0.03;
-  terrainGroup.add(branchIceMesh);
-
-  // 5. Stylized Riverbank Cobblestones with Snow Caps along the real OSM Hemu River
-  const stoneGeo = new THREE.DodecahedronGeometry(0.44, 0);
-  const stoneMat = new THREE.MeshStandardMaterial({
-    color: '#76828a',
-    roughness: 0.85,
+    opacity: 0.92,
     flatShading: true,
   });
-  const stoneSnowMat = new THREE.MeshStandardMaterial({ color: '#f5f9fd', roughness: 0.84, flatShading: true });
+  const iceCrustMesh = new THREE.Mesh(buildShoreIceGeometry(RIVER_MAIN_PTS, RIVER_MAIN_Y, 3.55), iceMat);
+  iceCrustMesh.receiveShadow = true;
+  terrainGroup.add(iceCrustMesh);
+
+  const branchIceMesh = new THREE.Mesh(buildShoreIceGeometry(RIVER_BRANCH_PTS, RIVER_BRANCH_Y, 2.15), iceMat);
+  branchIceMesh.receiveShadow = true;
+  terrainGroup.add(branchIceMesh);
+
+  // 5. Stylized Riverbank Cobblestones & Mid-Stream Snow-Capped Boulders along real OSM Hemu River
+  const stoneGeo = new THREE.DodecahedronGeometry(0.46, 0);
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: '#63717b',
+    roughness: 0.84,
+    flatShading: true,
+  });
+  const stoneSnowMat = new THREE.MeshStandardMaterial({ color: '#f7fbff', roughness: 0.82, flatShading: true });
   const stonePlacements: Array<{ x: number; y: number; z: number; s: number; rx: number; ry: number; rz: number }> = [];
   for (let i = 0; i < RIVER_MAIN_PTS.length - 1; i++) {
     const [ax, az] = RIVER_MAIN_PTS[i];
@@ -530,10 +745,11 @@ export function buildTerrain(ctx: WorldContext): {
     const len = Math.hypot(dx, dz) || 1;
     const nx = -dz / len;
     const nz = dx / len;
+    // Bank cobblestones
     for (let k = 0; k < 3; k++) {
       const side = (i + k) % 2 === 0 ? -1 : 1;
       const frac = (k + 0.3) / 3;
-      const off = 2.6 + hash2(i * 5 + k, 3.1) * 1.45;
+      const off = 2.4 + hash2(i * 5 + k, 3.1) * 1.55;
       const sx = ax + dx * frac + nx * side * off;
       const sz = az + dz * frac + nz * side * off;
       if (!isInsideIsland(sx, sz, 2.2)) continue;
@@ -541,29 +757,54 @@ export function buildTerrain(ctx: WorldContext): {
       const wy = RIVER_MAIN_Y[i] * (1 - frac) + RIVER_MAIN_Y[i + 1] * frac;
       stonePlacements.push({
         x: sx,
-        y: Math.max(sy - 0.06, wy - 0.04),
+        y: Math.max(sy - 0.05, wy - 0.03),
         z: sz,
-        s: 0.45 + hash2(i, k * 7.3) * 0.9,
+        s: 0.5 + hash2(i, k * 7.3) * 0.95,
         rx: hash2(i, 1.2),
         ry: hash2(k, 2.3) * Math.PI,
         rz: hash2(i + k, 4.5),
       });
     }
+    // Iconic snow-capped mid-stream boulders peeking through emerald winter current!
+    if (i % 3 === 1) {
+      const frac = 0.5;
+      const midOff = (hash2(i * 9.2, 4.1) - 0.5) * 2.2;
+      const sx = ax + dx * frac + nx * midOff;
+      const sz = az + dz * frac + nz * midOff;
+      const mb = hemuGeo.bridge.main.center;
+      const fb = hemuGeo.bridge.foot?.center;
+      const nearBridge =
+        Math.hypot(sx - mb[0], sz - mb[1]) < 4.5 ||
+        (fb ? Math.hypot(sx - fb[0], sz - fb[1]) < 3.5 : false);
+      if (isInsideIsland(sx, sz, 3.0) && !nearBridge) {
+        const wy = RIVER_MAIN_Y[i] * (1 - frac) + RIVER_MAIN_Y[i + 1] * frac;
+        stonePlacements.push({
+          x: sx,
+          y: wy - 0.02,
+          z: sz,
+          s: 0.85 + hash2(i * 2.1, 8.7) * 0.65,
+          rx: hash2(i, 5.1) * 0.4,
+          ry: hash2(i, 6.2) * Math.PI,
+          rz: hash2(i, 7.3) * 0.4,
+        });
+      }
+    }
   }
   const stones = new THREE.InstancedMesh(stoneGeo, stoneMat, stonePlacements.length);
   stones.receiveShadow = true;
+  stones.castShadow = true;
   const stoneCaps = new THREE.InstancedMesh(stoneGeo, stoneSnowMat, stonePlacements.length);
   ctx.snowMeshes.push(stoneCaps);
   const dummy = new THREE.Object3D();
   stonePlacements.forEach((p, idx) => {
     dummy.position.set(p.x, p.y, p.z);
-    dummy.scale.set(p.s * 1.2, p.s * 0.56, p.s * 0.95);
+    dummy.scale.set(p.s * 1.25, p.s * 0.6, p.s * 0.98);
     dummy.rotation.set(p.rx, p.ry, p.rz);
     dummy.updateMatrix();
     stones.setMatrixAt(idx, dummy.matrix);
 
-    dummy.position.set(p.x, p.y + p.s * 0.16, p.z);
-    dummy.scale.set(p.s * 0.98, p.s * 0.34, p.s * 0.78);
+    dummy.position.set(p.x, p.y + p.s * 0.2, p.z);
+    dummy.scale.set(p.s * 1.04, p.s * 0.36, p.s * 0.82);
     dummy.updateMatrix();
     stoneCaps.setMatrixAt(idx, dummy.matrix);
   });
@@ -571,14 +812,14 @@ export function buildTerrain(ctx: WorldContext): {
   stoneCaps.instanceMatrix.needsUpdate = true;
   terrainGroup.add(stones, stoneCaps);
 
-  // Vertex color updater per season (high-contrast faceted snow peaks + emerald pine flanks!)
+  // Vertex color updater per season (high-contrast faceted snow peaks + sunlit/shadowed pine flanks + crisp roads!)
   const recolorTerrain = (season: Season) => {
     const pal = SEASON_PALETTES[season];
     const colAttr = topGeo.getAttribute('color') as THREE.BufferAttribute;
     const posAttr = topGeo.getAttribute('position') as THREE.BufferAttribute;
     const normAttr = topGeo.getAttribute('normal') as THREE.BufferAttribute;
     const tmp = new THREE.Color();
-    const sunlitPine = new THREE.Color(season === 'autumn' ? '#9c7d36' : '#536e3b');
+    const snowTone = new THREE.Color();
 
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
@@ -596,29 +837,49 @@ export function buildTerrain(ctx: WorldContext): {
       } else {
         const pFactor = getPathFactor(x, z);
         if (pFactor > 0.01 && y < 7.5) {
-          tmp.lerp(pal.path, pFactor * 0.88);
+          tmp.lerp(pal.path, pFactor * 0.86);
         }
       }
 
-      // Dramatic stylized snow mountain coloring matching user_style_target.png!
-      if (z < -9 && y > 3.6) {
+      // High-contrast angular sunlit vs cool-shadow mountain facet coloring (matches user_style_target.png!)
+      if (z < -8 && y > 3.2) {
         const steep = 1 - Math.max(0, Math.min(1, ny));
-        const mFactor = smoothstep(3.6, 8.2, y);
-        const snowPatch = smoothstep(pal.snowLineY + 1.0, pal.snowLineY + 8.5, y - steep * 14);
-        const flankTone = pal.mountainFlank.clone().lerp(sunlitPine, smoothstep(0.05, 0.52, nx) * 0.62);
-        const ridgeColor = flankTone.lerp(pal.mountainSnow, snowPatch);
+        const mFactor = smoothstep(3.2, 7.6, y);
+        const sunFacing = smoothstep(-0.35, 0.45, nx * 0.85 + normAttr.getZ(i) * 0.52);
+
+        const flankTone = pal.mountainFlank.clone().lerp(pal.mountainSunlit, sunFacing * 0.82);
+        snowTone.copy(pal.mountainShadowSnow).lerp(pal.mountainSnow, 0.35 + sunFacing * 0.65);
+
+        const snowPatch = smoothstep(pal.snowLineY + 0.6, pal.snowLineY + 8.0, y - steep * 12.5);
+        const ridgeColor = flankTone.lerp(snowTone, snowPatch);
         if (season === 'winter') {
-          const flankMask = smoothstep(0.16, 0.42, steep) * (1 - smoothstep(16, 23, y));
-          ridgeColor.lerp(flankTone, flankMask * 0.9);
+          const flankMask = smoothstep(0.18, 0.44, steep) * (1 - smoothstep(14.5, 22.0, y));
+          ridgeColor.lerp(flankTone, flankMask * 0.92);
         }
         tmp.lerp(ridgeColor, mFactor);
       }
 
-      const jitter = (hash2(Math.round(x * 1.5), Math.round(z * 1.5)) - 0.5) * 0.032;
+      const jitter = (hash2(Math.round(x * 1.5), Math.round(z * 1.5)) - 0.5) * 0.028;
       tmp.offsetHSL(0, 0, jitter);
       colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
     }
     colAttr.needsUpdate = true;
+
+    // Recolor crisp OSM road ribbons per season (dark slate center + lighter plowed shoulder in winter)
+    const rColAttr = roadGeo.getAttribute('color') as THREE.BufferAttribute;
+    const rTmp = new THREE.Color();
+    for (let i = 0; i < roadU.length; i++) {
+      const u = roadU[i];
+      rTmp.copy(pal.roadRibbon);
+      if (u > 0.72) {
+        rTmp.lerp(pal.roadEdge, (u - 0.72) / 0.28);
+      } else if (u < 0.14 && season === 'winter') {
+        // Subtle crisp pale center dashed wheel-track contrast matching user_style_target.png!
+        rTmp.offsetHSL(0, 0, 0.08);
+      }
+      rColAttr.setXYZ(i, rTmp.r, rTmp.g, rTmp.b);
+    }
+    rColAttr.needsUpdate = true;
 
     plinthMat.color.copy(pal.plinthSide);
     waterMat.color.copy(pal.waterColor);
@@ -635,7 +896,7 @@ export function buildTerrain(ctx: WorldContext): {
     const dy = Math.sin(elapsed * 1.8) * waveAmp;
     waterMesh.position.y = dy;
     branchWaterMesh.position.y = dy;
-    waterMat.roughness = season === 'winter' ? 0.14 : 0.18 + Math.sin(elapsed * 2.4) * 0.03;
+    waterMat.roughness = season === 'winter' ? 0.12 : 0.18 + Math.sin(elapsed * 2.4) * 0.03;
   });
 
   ctx.scene.add(terrainGroup);

@@ -658,6 +658,114 @@ body {
   display: none !important;
 }
 
+/* Mobile collapsible menu button (hidden on desktop) */
+.mobile-menu-btn {
+  display: none;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+}
+
+.top-right-collapsible {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.tour-pill {
+  background: linear-gradient(135deg, rgba(243, 200, 115, 0.25), rgba(229, 169, 76, 0.16));
+  border-color: rgba(243, 200, 115, 0.48);
+  color: #ffe8b6;
+}
+.tour-pill.active {
+  background: var(--accent-warm);
+  color: #1a140d;
+  border-color: var(--accent-warm);
+}
+
+/* 6-Stop Cultural Guided Tour Card */
+.tour-card {
+  position: fixed;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 24px));
+  z-index: 28;
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(243, 200, 115, 0.32);
+  border-radius: 16px;
+  padding: 12px 15px;
+  box-shadow: var(--shadow-soft);
+}
+
+.tour-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tour-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tour-desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #dce6f0;
+  margin-bottom: 10px;
+}
+
+.tour-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tour-ctrl-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tour-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.tour-ctrl-btn.primary {
+  background: rgba(243, 200, 115, 0.2);
+  border-color: rgba(243, 200, 115, 0.45);
+  color: #ffe8b6;
+}
+.tour-ctrl-btn.accent {
+  margin-left: auto;
+  background: var(--accent-warm);
+  border-color: var(--accent-warm);
+  color: #1a140d;
+}
+
 @media (max-width: 720px) {
   .hud-top-left {
     top: 10px;
@@ -666,16 +774,32 @@ body {
   .hud-top-right {
     top: 10px;
     right: 10px;
+    align-items: flex-end;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .top-right-collapsible {
+    display: none;
+    margin-top: 6px;
+  }
+  .hud-top-right.mobile-open .top-right-collapsible {
+    display: flex;
   }
   .brand-card {
-    padding: 9px 10px;
+    padding: 8px 10px;
+  }
+  .brand-title {
+    font-size: 14px;
   }
   .brand-sub {
     display: none;
   }
   .mode-btn {
-    padding: 5px 8px;
-    font-size: 11.5px;
+    padding: 4px 7px;
+    font-size: 11px;
   }
   .env-panel {
     padding: 8px 9px;
@@ -684,12 +808,21 @@ body {
     padding: 4px 7px;
     font-size: 11px;
   }
+  .pill-row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 240px;
+  }
   .archive-card {
     width: calc(100vw - 24px);
     left: 12px;
     top: auto;
     bottom: 66px;
     max-height: 44vh;
+  }
+  .tour-card {
+    bottom: 64px;
+    padding: 10px 12px;
   }
   .geo-notice {
     display: none;

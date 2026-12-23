@@ -34,31 +34,36 @@
     </header>
 
     <!-- Top-right: Season & Time of Day Controls -->
-    <aside class="hud-top-right">
-      <div class="env-panel">
-        <div class="env-row">
-          <span class="env-label">季节</span>
-          <div class="seg-group" role="group" aria-label="季节切换">
-            <button id="btn-season-winter" class="seg-btn active" data-season="winter">冬雪</button>
-            <button id="btn-season-autumn" class="seg-btn" data-season="autumn">金秋</button>
-            <button id="btn-season-spring" class="seg-btn" data-season="spring">春日</button>
-            <button id="btn-season-summer" class="seg-btn" data-season="summer">盛夏</button>
+    <aside class="hud-top-right" id="hud-top-right">
+      <button id="btn-mobile-menu" class="mobile-menu-btn" aria-expanded="false" aria-label="展开环境与功能面板">⚙ 菜单</button>
+      <div class="top-right-collapsible" id="top-right-collapsible">
+        <div class="env-panel">
+          <div class="env-row">
+            <span class="env-label">季节</span>
+            <div class="seg-group" role="group" aria-label="季节切换">
+              <button id="btn-season-winter" class="seg-btn active" data-season="winter">冬雪</button>
+              <button id="btn-season-autumn" class="seg-btn" data-season="autumn">金秋</button>
+              <button id="btn-season-spring" class="seg-btn" data-season="spring">春日</button>
+              <button id="btn-season-summer" class="seg-btn" data-season="summer">盛夏</button>
+            </div>
+          </div>
+          <div class="env-row">
+            <span class="env-label">天时</span>
+            <div class="seg-group" role="group" aria-label="天时切换">
+              <button id="btn-time-noon" class="seg-btn active" data-time="noon">晴昼</button>
+              <button id="btn-time-dawn" class="seg-btn" data-time="dawn">晨雾</button>
+              <button id="btn-time-sunset" class="seg-btn" data-time="sunset">黄昏</button>
+              <button id="btn-time-night" class="seg-btn" data-time="night">雪夜</button>
+            </div>
           </div>
         </div>
-        <div class="env-row">
-          <span class="env-label">天时</span>
-          <div class="seg-group" role="group" aria-label="天时切换">
-            <button id="btn-time-noon" class="seg-btn active" data-time="noon">晴昼</button>
-            <button id="btn-time-dawn" class="seg-btn" data-time="dawn">晨雾</button>
-            <button id="btn-time-sunset" class="seg-btn" data-time="sunset">黄昏</button>
-            <button id="btn-time-night" class="seg-btn" data-time="night">雪夜</button>
-          </div>
+        <div class="pill-row">
+          <button id="btn-tour-toggle" class="icon-pill tour-pill" title="快捷键 G · 6 站文化导览">▶ 导览</button>
+          <button id="btn-archive-toggle" class="icon-pill" title="快捷键 B">建筑档案</button>
+          <button id="btn-map-toggle" class="icon-pill" title="快捷键 M">村落地图</button>
+          <button id="btn-postcard" class="icon-pill" title="保存高清明信片截图">📷 明信片</button>
+          <button id="btn-help-toggle" class="icon-pill" title="操作说明">指南</button>
         </div>
-      </div>
-      <div class="pill-row">
-        <button id="btn-archive-toggle" class="icon-pill" title="快捷键 B">建筑档案</button>
-        <button id="btn-map-toggle" class="icon-pill" title="快捷键 M">村落地图</button>
-        <button id="btn-help-toggle" class="icon-pill" title="操作说明">操作指南</button>
       </div>
     </aside>
 
@@ -138,6 +143,22 @@
     <div class="geo-notice" title="高程：Copernicus DEM GLO-30 (30m) · 河道/路网/建筑点位参考：© OpenStreetMap contributors">
       示意图，非标准地图 · 地形 Copernicus 30m DEM · 河道/路网 © OSM
     </div>
+
+    <!-- 6-Stop Guided Cultural Tour Card (G) -->
+    <section id="tour-card" class="tour-card hidden" aria-live="polite" aria-label="禾木村 6 站文化导览">
+      <div class="tour-card-top">
+        <span id="tour-step-badge" class="info-tag">导览 1 / 6</span>
+        <span id="tour-title" class="tour-title">全景鸟瞰 · 禾木河谷</span>
+        <button id="btn-tour-close" class="close-btn" aria-label="关闭导览">×</button>
+      </div>
+      <p id="tour-desc" class="tour-desc"></p>
+      <div class="tour-controls">
+        <button id="btn-tour-prev" class="tour-ctrl-btn" type="button">‹ 上一站</button>
+        <button id="btn-tour-play" class="tour-ctrl-btn primary" type="button">⏸ 暂停巡游</button>
+        <button id="btn-tour-next" class="tour-ctrl-btn" type="button">下一站 ›</button>
+        <button id="btn-tour-enter" class="tour-ctrl-btn accent hidden" type="button">进入室内</button>
+      </div>
+    </section>
 
     <!-- Bottom POI Quick Teleport Bar -->
     <nav class="hud-bottom" aria-label="快捷景点传送">

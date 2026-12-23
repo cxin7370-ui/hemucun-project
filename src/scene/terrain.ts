@@ -282,11 +282,11 @@ interface TerrainSeasonPalette {
 const SEASON_PALETTES: Record<Season, TerrainSeasonPalette> = {
   winter: {
     ground: new THREE.Color('#f3f7fb'),
-    path: new THREE.Color('#6f7e8a'),
-    roadRibbon: new THREE.Color('#53616e'),
-    roadEdge: new THREE.Color('#8e9da9'),
+    path: new THREE.Color('#8696a3'),
+    roadRibbon: new THREE.Color('#6b7b88'),
+    roadEdge: new THREE.Color('#b6c4cf'),
     mountainFlank: new THREE.Color('#234733'),
-    mountainSunlit: new THREE.Color('#667b42'),
+    mountainSunlit: new THREE.Color('#5a723f'),
     mountainSnow: new THREE.Color('#fafdff'),
     mountainShadowSnow: new THREE.Color('#b9d4e6'),
     riverBed: new THREE.Color('#3d5e6b'),
@@ -494,7 +494,11 @@ function buildClearedRoadRibbons(polylines: Pt2[][], halfWidth = 1.18): {
         const px = x0 + (x1 - x0) * t;
         const pz = z0 + (z1 - z0) * t;
         const rq = getRiverQuery(px, pz);
-        const inside = isInsideIsland(px, pz, 2.8) && rq.dist > rq.halfWidth + 0.9 && getGroundHeight(px, pz) < 7.2;
+        const radial = Math.hypot(px, pz);
+        // Keep cleared village roads neatly within the inhabited snow basin (no abrupt spurs out to the rim!)
+        const inVillageBasin = radial < 46.5 && !(px > 37 && pz > -6 && pz < 26);
+        const inside =
+          inVillageBasin && isInsideIsland(px, pz, 4.0) && rq.dist > rq.halfWidth + 0.95 && getGroundHeight(px, pz) < 6.8;
         if (inside) {
           currentRun.push([px, pz]);
         } else if (currentRun.length >= 2) {
@@ -510,7 +514,24 @@ function buildClearedRoadRibbons(polylines: Pt2[][], halfWidth = 1.18): {
     const crossUs = [-1.0, -0.68, 0.0, 0.68, 1.0];
     const stride = crossUs.length;
 
-    for (const run of runs) {
+    for (const rawRun of runs) {
+      // Skip tiny disconnected outer fragments
+      let runLen = 0;
+      for (let i = 1; i < rawRun.length; i++) {
+        runLen += Math.hypot(rawRun[i][0] - rawRun[i - 1][0], rawRun[i][1] - rawRun[i - 1][1]);
+      }
+      if (runLen < 5.5) continue;
+
+      // 1-pass Chaikin corner smoothing for graceful natural village curves
+      const run: Pt2[] = [rawRun[0]];
+      for (let i = 0; i < rawRun.length - 1; i++) {
+        const [ax, az] = rawRun[i];
+        const [bx, bz] = rawRun[i + 1];
+        run.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25]);
+        run.push([ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]);
+      }
+      run.push(rawRun[rawRun.length - 1]);
+
       for (let i = 0; i < run.length; i++) {
         const [cx, cz] = run[i];
         const pPrev = run[Math.max(0, i - 1)];
@@ -523,15 +544,21 @@ function buildClearedRoadRibbons(polylines: Pt2[][], halfWidth = 1.18): {
         const nx = -tz;
         const nz = tx;
 
+        // Taper width & elevation smoothly at open endpoints so roads fade organically into snow
+        const endTaper = smoothstep(0, 4, Math.min(i, run.length - 1 - i));
+        const localHW = halfWidth * (0.22 + 0.78 * endTaper);
+
         for (let j = 0; j < stride; j++) {
           const u = crossUs[j];
-          const x = cx + nx * u * halfWidth;
-          const z = cz + nz * u * halfWidth;
-          const edgeDrop = Math.abs(u) > 0.95 ? 0.05 : 0.15;
+          const x = cx + nx * u * localHW;
+          const z = cz + nz * u * localHW;
+          const edgeDrop = (Math.abs(u) > 0.95 ? 0.04 : 0.13) * (0.35 + 0.65 * endTaper);
           const y = getGroundHeight(x, z) + edgeDrop;
           positions.push(x, y, z);
           colors.push(1, 1, 1);
-          uList.push(Math.abs(u));
+          // Blend outer endpoints softly toward snow-edge color
+          const uEff = Math.min(1, Math.abs(u) + (1 - endTaper) * 0.55);
+          uList.push(uEff);
         }
       }
 
@@ -853,8 +880,8 @@ export function buildTerrain(ctx: WorldContext): {
         const snowPatch = smoothstep(pal.snowLineY + 0.6, pal.snowLineY + 8.0, y - steep * 12.5);
         const ridgeColor = flankTone.lerp(snowTone, snowPatch);
         if (season === 'winter') {
-          const flankMask = smoothstep(0.18, 0.44, steep) * (1 - smoothstep(14.5, 22.0, y));
-          ridgeColor.lerp(flankTone, flankMask * 0.92);
+          const flankMask = smoothstep(0.22, 0.48, steep) * (1 - smoothstep(12.5, 20.0, y));
+          ridgeColor.lerp(flankTone, flankMask * 0.72);
         }
         tmp.lerp(ridgeColor, mFactor);
       }

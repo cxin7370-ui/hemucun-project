@@ -394,6 +394,220 @@ document.getElementById('btn-stand-up')!.addEventListener('click', () => {
   player.standUp();
 });
 
+// Mobile Collapsible Top-Right Menu
+const hudTopRightEl = document.getElementById('hud-top-right')!;
+const mobileMenuBtn = document.getElementById('btn-mobile-menu')!;
+mobileMenuBtn.addEventListener('click', () => {
+  const open = hudTopRightEl.classList.toggle('mobile-open');
+  mobileMenuBtn.setAttribute('aria-expanded', String(open));
+  mobileMenuBtn.textContent = open ? '✕ 收起' : '⚙ 菜单';
+});
+
+// 1-Click HD Postcard Capture (renders fresh frame + composites tasteful watermark stamp)
+const seasonLabels: Record<Season, string> = {
+  winter: '冬雪',
+  autumn: '金秋',
+  spring: '春日',
+  summer: '盛夏',
+};
+const timeLabels: Record<TimeOfDay, string> = {
+  noon: '晴昼',
+  dawn: '晨雾',
+  sunset: '黄昏',
+  night: '雪夜',
+};
+
+function capturePostcard() {
+  renderer.render(scene, camera);
+  const srcCanvas = renderer.domElement;
+  const out = document.createElement('canvas');
+  out.width = srcCanvas.width;
+  out.height = srcCanvas.height;
+  const c2d = out.getContext('2d');
+  if (!c2d) return;
+  c2d.drawImage(srcCanvas, 0, 0);
+
+  // Subtle bottom-left postcard vignette & title stamp
+  const h = out.height;
+  const w = out.width;
+  const grad = c2d.createLinearGradient(0, h - 140, 0, h);
+  grad.addColorStop(0, 'rgba(12, 24, 34, 0)');
+  grad.addColorStop(1, 'rgba(12, 24, 34, 0.72)');
+  c2d.fillStyle = grad;
+  c2d.fillRect(0, h - 140, w, 140);
+
+  const scale = Math.max(1, Math.min(2, w / 960));
+  const pad = Math.round(24 * scale);
+  c2d.fillStyle = '#ffffff';
+  c2d.font = `700 ${Math.round(22 * scale)}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+  c2d.fillText('禾木村 · HEMU', pad, h - Math.round(44 * scale));
+
+  c2d.fillStyle = 'rgba(243, 200, 115, 0.95)';
+  c2d.font = `500 ${Math.round(12 * scale)}px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif`;
+  c2d.fillText(
+    `新疆阿勒泰 · ${seasonLabels[currentSeason]}·${timeLabels[currentTime]} · 疆境漫游 3D 交互沙盘`,
+    pad,
+    h - Math.round(20 * scale)
+  );
+
+  const link = document.createElement('a');
+  link.download = `hemu_postcard_${currentSeason}_${currentTime}.png`;
+  link.href = out.toDataURL('image/png');
+  link.click();
+  showToast('已保存高清明信片 📸');
+}
+document.getElementById('btn-postcard')!.addEventListener('click', capturePostcard);
+
+// 6-Stop Guided Cultural Tour (G)
+interface TourStop {
+  title: string;
+  desc: string;
+  enterPoi?: string;
+  apply: () => void;
+}
+
+const TOUR_STOPS: TourStop[] = [
+  {
+    title: '全景鸟瞰 · 阿尔泰山麓禾木河谷',
+    desc: '圆盘展台切取真实禾木村 30 米 DEM 高程与 OSM 河道村道：北倚雪峰双脊，碧绿禾木河穿村而过，A–E 五类原木建筑错落分布在河谷盆地之中。',
+    apply: () => {
+      cabins.setSelectedBuilding(null);
+      player.setMode('diorama');
+      syncModeButtons('diorama');
+    },
+  },
+  {
+    title: '哈登观景台 · 北岸高台俯瞰（HM-E-02）',
+    desc: '坐落于西北山脊高台的木质观景亭，清晨可俯瞰禾木老村袅袅炊烟、白桦林带与蜿蜒冰河，是阿勒泰最具代表性的地标视角。',
+    enterPoi: 'viewpoint',
+    apply: () => {
+      cabins.setSelectedBuilding('HM-E-02');
+      player.focusDioramaOn(-17.5, -34.0, 22);
+      syncModeButtons('diorama');
+    },
+  },
+  {
+    title: '禾木老木桥 · 碧水冰岸（HM-E-01）',
+    desc: '按 OSM 实测桥位复原的木拱老桥，连接老村主街与北岸登山步道。隆冬时节两岸冰凌挂岸，河心依然流淌着清澈的翡翠融水。',
+    enterPoi: 'bridge',
+    apply: () => {
+      cabins.setSelectedBuilding('HM-E-01');
+      player.focusDioramaOn(MAIN_BRIDGE_CENTER[0], MAIN_BRIDGE_CENTER[1], 19);
+      syncModeButtons('diorama');
+    },
+  },
+  {
+    title: '图瓦火炉老屋 · 传统木刻楞（HM-A-01）',
+    desc: 'A 类传统图瓦民居，采用原木交叉榫卯（木刻楞）叠砌与陡坡人字屋顶以抵御深雪，可点击右侧「进入室内」体验暖炉与毡毯空间。',
+    enterPoi: 'cabin1_in',
+    apply: () => {
+      cabins.setSelectedBuilding('HM-A-01');
+      player.focusDioramaOn(cabins.hero1Pos.x, cabins.hero1Pos.z, 17);
+      syncModeButtons('diorama');
+    },
+  },
+  {
+    title: '现代木屋民宿 · 友谊峰风貌（HM-B-01）',
+    desc: 'B 类双层现代民宿，在保留传统松木外墙与覆雪坡顶的同时，增设二层观景阳台与大面积暖光采光窗，体现传统村落的当代文旅更新。',
+    apply: () => {
+      const b = HEMU_BUILDINGS.find((x) => x.id === 'HM-B-01');
+      cabins.setSelectedBuilding('HM-B-01');
+      if (b) player.focusDioramaOn(b.x, b.z, 18);
+      syncModeButtons('diorama');
+    },
+  },
+  {
+    title: '河畔茶屋 · 经营性空间（HM-C-01）',
+    desc: 'C 类沿河木栈道旁的原木奶茶茶屋，室内保留硬装留白，为后续交互布置与文旅文创展示预留拓展空间。',
+    enterPoi: 'cabin2_in',
+    apply: () => {
+      cabins.setSelectedBuilding('HM-C-01');
+      player.focusDioramaOn(cabins.hero2Pos.x, cabins.hero2Pos.z, 17);
+      syncModeButtons('diorama');
+    },
+  },
+];
+
+const tourCardEl = document.getElementById('tour-card')!;
+const tourToggleBtn = document.getElementById('btn-tour-toggle')!;
+const tourStepBadgeEl = document.getElementById('tour-step-badge')!;
+const tourTitleEl = document.getElementById('tour-title')!;
+const tourDescEl = document.getElementById('tour-desc')!;
+const tourPlayBtn = document.getElementById('btn-tour-play')!;
+const tourEnterBtn = document.getElementById('btn-tour-enter')!;
+
+let tourActive = false;
+let tourPlaying = false;
+let tourIdx = 0;
+let tourTimer: number | null = null;
+
+function stopTourTimer() {
+  if (tourTimer !== null) {
+    window.clearInterval(tourTimer);
+    tourTimer = null;
+  }
+}
+
+function showTourStop(idx: number) {
+  tourIdx = ((idx % TOUR_STOPS.length) + TOUR_STOPS.length) % TOUR_STOPS.length;
+  const stop = TOUR_STOPS[tourIdx];
+  tourStepBadgeEl.textContent = `导览 ${tourIdx + 1} / ${TOUR_STOPS.length}`;
+  tourTitleEl.textContent = stop.title;
+  tourDescEl.textContent = stop.desc;
+  tourEnterBtn.classList.toggle('hidden', !stop.enterPoi);
+  tourEnterBtn.textContent = stop.enterPoi === 'viewpoint' ? '登上观景台' : stop.enterPoi === 'bridge' ? '走上木桥' : '进入室内';
+  stop.apply();
+  renderer.shadowMap.needsUpdate = true;
+  kickSlowRender(3);
+}
+
+function setTourPlaying(playing: boolean) {
+  tourPlaying = playing;
+  tourPlayBtn.textContent = playing ? '⏸ 暂停巡游' : '▶ 自动巡游';
+  stopTourTimer();
+  if (playing) {
+    tourTimer = window.setInterval(() => {
+      if (tourActive && tourPlaying) showTourStop(tourIdx + 1);
+    }, 6500);
+  }
+}
+
+function openTour() {
+  tourActive = true;
+  tourCardEl.classList.remove('hidden');
+  tourToggleBtn.classList.add('active');
+  infoCardEl.classList.add('hidden');
+  showTourStop(0);
+  setTourPlaying(true);
+}
+
+function closeTour() {
+  tourActive = false;
+  setTourPlaying(false);
+  tourCardEl.classList.add('hidden');
+  tourToggleBtn.classList.remove('active');
+  cabins.setSelectedBuilding(null);
+}
+
+tourToggleBtn.addEventListener('click', () => (tourActive ? closeTour() : openTour()));
+document.getElementById('btn-tour-close')!.addEventListener('click', closeTour);
+document.getElementById('btn-tour-prev')!.addEventListener('click', () => {
+  setTourPlaying(false);
+  showTourStop(tourIdx - 1);
+});
+document.getElementById('btn-tour-next')!.addEventListener('click', () => {
+  setTourPlaying(false);
+  showTourStop(tourIdx + 1);
+});
+tourPlayBtn.addEventListener('click', () => setTourPlaying(!tourPlaying));
+tourEnterBtn.addEventListener('click', () => {
+  const ep = TOUR_STOPS[tourIdx]?.enterPoi;
+  if (ep) {
+    closeTour();
+    goToPOI(ep);
+  }
+});
+
 // Proximity Interaction Detection
 let activeInteractable: Interactable | null = null;
 function triggerInteraction() {
@@ -414,6 +628,7 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyE') triggerInteraction();
   else if (e.code === 'KeyM') toggleMinimap();
   else if (e.code === 'KeyB') toggleArchive();
+  else if (e.code === 'KeyG') tourActive ? closeTour() : openTour();
   else if (e.code === 'Escape') {
     infoCardEl.classList.add('hidden');
     helpCardEl.classList.add('hidden');
@@ -421,6 +636,7 @@ window.addEventListener('keydown', (e) => {
     archiveCardEl.classList.add('hidden');
     mapToggleBtn.classList.remove('active');
     archiveToggleBtn.classList.remove('active');
+    if (tourActive) closeTour();
   }
 });
 

@@ -917,23 +917,34 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   const dummy = new THREE.Object3D();
   const shadowSpots: Array<{ x: number; y: number; z: number; r: number }> = [];
 
-  // 1. Siberian Spruces (Instanced — 96 lush 3-tier alpine pines in 3 natural shades!)
+  // 1. Siberian Spruces (Instanced — 118 lush 3-tier alpine pines in 3 natural shades!)
   const spruces: Array<{ x: number; y: number; z: number; scale: number; ry: number; shadeIdx: number }> = [];
-  for (let i = 0; i < 480 && spruces.length < 96; i++) {
+  for (let i = 0; i < 620 && spruces.length < 118; i++) {
     const angle = hash(i * 1.73) * Math.PI * 2;
     const isNorthSlope = i < 250;
-    const isWestOuter = i >= 250 && i < 340;
+    const isWestOuter = i >= 250 && i < 360;
+    const isFrontFlanks = i >= 360 && i < 470;
     let x: number, z: number;
     if (isNorthSlope) {
       x = (hash(i * 3.1) - 0.5) * 114;
       z = -3 - hash(i * 4.3) * 52;
     } else if (isWestOuter) {
-      // Gently accent the western & southwestern snow sweeps like user_style_target.png's framing pines!
+      // Frame the western & southwestern snow sweeps organically
       x = -26 - hash(i * 5.3) * 30;
       z = -12 + hash(i * 6.7) * 58;
+    } else if (isFrontFlanks) {
+      // Gently accent empty left-front & right-front snowfield perimeters without blocking cabins
+      const leftSide = i % 3 !== 0;
+      if (leftSide) {
+        x = -52 + hash(i * 7.3) * 24;
+        z = 4 + hash(i * 8.1) * 34;
+      } else {
+        x = 34 + hash(i * 7.9) * 20;
+        z = 12 + hash(i * 8.7) * 28;
+      }
     } else {
-      x = Math.cos(angle) * (35 + hash(i * 5.7) * 22);
-      z = Math.sin(angle) * (35 + hash(i * 6.1) * 22);
+      x = Math.cos(angle) * (36 + hash(i * 5.7) * 21);
+      z = Math.sin(angle) * (36 + hash(i * 6.1) * 21);
     }
     if (!isSpotClear(x, z, 3.3)) continue;
     const y = getGroundHeight(x, z);
@@ -942,7 +953,7 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
       x,
       y: y - 0.12,
       z,
-      scale: 0.9 + hash(i * 9.1) * 0.9,
+      scale: (isFrontFlanks ? 0.72 : 0.9) + hash(i * 9.1) * (isFrontFlanks ? 0.58 : 0.9),
       ry: hash(i * 2.4) * Math.PI * 2,
       shadeIdx: i % 3,
     });
@@ -1003,11 +1014,11 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     });
   }
 
-  // 2. Altay White Birches (Instanced with delicate diverging winter twigs!)
+  // 2. Altay White Birches (Instanced with delicate diverging winter twigs & frosted crowns!)
   const riverPts = HEMU_GEO.river.main as Array<[number, number]>;
   const birchStems: Array<{ x: number; y: number; z: number; h: number; scale: number; lx: number; lz: number; seed: number }> = [];
   let birchCount = 0;
-  for (let i = 0; i < 240 && birchCount < 54; i++) {
+  for (let i = 0; i < 300 && birchCount < 68; i++) {
     const rIdx = Math.floor(hash(i * 2.91 + 10) * (riverPts.length - 1));
     const [rx0, rz0] = riverPts[rIdx];
     const [rx1, rz1] = riverPts[Math.min(riverPts.length - 1, rIdx + 1)];
@@ -1015,7 +1026,7 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     const nx = -(rz1 - rz0) / len;
     const nz = (rx1 - rx0) / len;
     const side = i % 2 === 0 ? 1 : -1;
-    const off = 4.2 + hash(i * 7.13 + 3) * 14.0;
+    const off = 4.2 + hash(i * 7.13 + 3) * 14.5;
     const x = rx0 + nx * side * off;
     const z = rz0 + nz * side * off;
     if (!isSpotClear(x, z, 3.8)) continue;
@@ -1024,15 +1035,15 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
     const y = getGroundHeight(x, z);
     if (y > 9.0) continue;
 
-    const scale = 0.85 + hash(i * 4.4) * 0.52;
-    shadowSpots.push({ x, y: y + 0.06, z, r: 1.15 * scale });
+    const scale = 0.88 + hash(i * 4.4) * 0.56;
+    shadowSpots.push({ x, y: y + 0.06, z, r: 1.2 * scale });
     const stems = i % 2 === 0 ? 2 : 1;
     for (let s = 0; s < stems; s++) {
       birchStems.push({
         x,
         y: y - 0.08,
         z,
-        h: (4.6 + hash(i + s * 13) * 1.9) * scale,
+        h: (4.8 + hash(i + s * 13) * 2.0) * scale,
         scale,
         lx: (s === 0 ? 0.06 : -0.1) * (hash(i + s) + 0.5),
         lz: (hash(i * 2 + s) - 0.5) * 0.14,
@@ -1047,15 +1058,15 @@ function buildVegetation(ctx: WorldContext, tex: TextureBundle) {
   let birchTuftInst: THREE.InstancedMesh | null = null;
   if (birchStems.length > 0) {
     const S = birchStems.length;
-    const bTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.12, 1, 7), birchBarkMat, S);
+    const bTrunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.065, 0.13, 1, 7), birchBarkMat, S);
     bTrunkInst.castShadow = true;
-    birchCanopyInst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 1), birchFoliageMat, S * 2);
+    birchCanopyInst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.15, 1), birchFoliageMat, S * 2);
     birchCanopyInst.castShadow = true;
 
-    // 3 delicate diverging winter branches + 2 tiny frost flecks per stem
-    birchTwigsInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.016, 0.04, 1.38, 5), birchTwigMat, S * 3);
+    // 3 delicate diverging winter branches + 2 frosted rime-snow crown tufts per stem
+    birchTwigsInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.045, 1.55, 5), birchTwigMat, S * 3);
     birchTwigsInst.castShadow = true;
-    birchTuftInst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.24, 0), birchSnowTuftMat, S * 2);
+    birchTuftInst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.32, 0), birchSnowTuftMat, S * 2);
 
     const twigQuat = new THREE.Quaternion();
     const twigEuler = new THREE.Euler();

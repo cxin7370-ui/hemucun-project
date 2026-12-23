@@ -148,8 +148,8 @@ export class PlayerController {
   }
 
   public resetDioramaCamera() {
-    this.camera.position.set(8, 52, 92);
-    this.orbitControls.target.set(2, 6.2, 1);
+    this.camera.position.set(8, 56, 102);
+    this.orbitControls.target.set(1.5, 5.2, 2.5);
     this.orbitControls.update();
   }
 

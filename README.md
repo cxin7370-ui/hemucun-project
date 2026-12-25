@@ -2,7 +2,7 @@
 
 基于 **Three.js + TypeScript + Vite** 构建的新疆阿勒泰禾木村风格化 3D 交互场景，保留微缩圆盘展台与低多边形雪山视觉风格，同时底座地形、河道、路网与建筑点位均基于真实公开地理数据切块生成。
 
-- **当前版本**：`v0.6.0`（新增「吉克普林 3D 滑雪小游戏」：无尽障碍跑酷 / 4 人 AI 竞速 / 本地 2P 分屏 PK / 单人计时 + 4 套民族/雪场换装 + 单板/双板/非遗毛皮板 + 中/英/俄三语 + 三场景展示门户）
+- **当前版本**：`v0.6.1`（吉克普林 3D 滑雪小游戏美术与手感重构：全新萌系民族换装人物 + 明亮冰雪磨砂度假风界面 + 舒适可控滑行速度 + 粉雪粒子 + 零重叠 HUD + 三场景展示门户）
 - **在线体验地址（GitHub Pages 三场景门户）**：https://cxin7370-ui.github.io/hemucun-project/
 - **禾木村独立页**：https://cxin7370-ui.github.io/hemucun-project/hemu.html
 - **吉克普林 3D 滑雪小游戏独立页**：https://cxin7370-ui.github.io/hemucun-project/ski.html

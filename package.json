@@ -1,6 +1,6 @@
 {
   "name": "hemu-3d-village",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "check": "tsc --noEmit",
     "build": "vite build",
     "build:standalone": "tsc --noEmit && vite build && node scripts/build-standalone.mjs",
+    "build:ski": "tsc --noEmit && vite build --config vite.ski.config.ts && node scripts/build-ski.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

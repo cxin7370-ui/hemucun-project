@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23467483'/%3E%3Cpath d='M12 44 L28 20 L38 34 L44 26 L54 44 Z' fill='%23f3c873'/%3E%3C/svg%3E" />
-  <title>疆境漫游 · 双场景 3D 交互沙盘（禾木村 &amp; 团结路校区）</title>
+  <title>疆境漫游 · 三场景 3D 互动沙盘与滑雪小游戏</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -224,9 +224,10 @@
     <div class="loader-text" id="loader-text">正在加载 3D 沙盘场景…</div>
   </div>
 
-  <nav class="portal-bar-wrap" aria-label="双场景切换">
+  <nav class="portal-bar-wrap" aria-label="三场景切换">
     <div class="portal-bar" id="portal-bar">
       <button class="scene-tab active" data-scene="hemu" type="button">🏔️ 禾木村</button>
+      <button class="scene-tab" data-scene="ski" type="button">⛷️ 滑雪游戏</button>
       <button class="scene-tab" data-scene="campus" type="button">🏛️ 团结路校区</button>
       <span class="bar-divider" aria-hidden="true"></span>
       <button class="icon-btn" id="btn-share" type="button" title="复制当前场景分享链接">
@@ -239,7 +240,7 @@
     </div>
   </nav>
 
-  <button class="expand-pill" id="btn-expand" type="button">▾ 切换场景（禾木村 / 团结路校区）</button>
+  <button class="expand-pill" id="btn-expand" type="button">▾ 切换场景（禾木村 / 滑雪 / 团结路校区）</button>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -250,6 +251,11 @@
           title: '禾木村 3D 交互微缩沙盘',
           file: 'hemu.html',
           label: '正在加载「禾木村」3D 沙盘…'
+        },
+        ski: {
+          title: '吉克普林 · 阿勒泰 3D 滑雪漫游',
+          file: 'ski.html',
+          label: '正在加载「吉克普林」3D 滑雪小游戏…'
         },
         campus: {
           title: '团结路校区 3D 交互微缩沙盘',
@@ -364,11 +370,11 @@
         btnExpand.classList.remove('visible');
       });
 
-      // Read initial scene from ?scene=campus or #campus
+      // Read initial scene from ?scene=ski|campus|hemu or #ski
       const params = new URLSearchParams(location.search);
       const hash = (location.hash || '').replace(/^#/, '').toLowerCase();
       const initial = (params.get('scene') || hash || 'hemu').toLowerCase();
-      loadScene(initial === 'campus' ? 'campus' : 'hemu', false);
+      loadScene(SCENES[initial] ? initial : 'hemu', false);
     })();
   </script>
 </body>

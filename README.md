@@ -2,10 +2,11 @@
 
 基于 **Three.js + TypeScript + Vite** 构建的新疆阿勒泰禾木村风格化 3D 交互场景，保留微缩圆盘展台与低多边形雪山视觉风格，同时底座地形、河道、路网与建筑点位均基于真实公开地理数据切块生成。
 
-- **当前版本**：`v0.5.0`（沙盘精修 × 文旅导览升级：曲线平滑渐变村道 + 118 棵 3 色阶苍松 & 68 株挂霜白桦 + 6 站一键文化导览 + 高清明信片截图 + 手机端折叠面板 + 双场景展示门户）
-- **在线体验地址（GitHub Pages 双场景门户）**：https://cxin7370-ui.github.io/hemucun-project/
+- **当前版本**：`v0.6.0`（新增「吉克普林 3D 滑雪小游戏」：无尽障碍跑酷 / 4 人 AI 竞速 / 本地 2P 分屏 PK / 单人计时 + 4 套民族/雪场换装 + 单板/双板/非遗毛皮板 + 中/英/俄三语 + 三场景展示门户）
+- **在线体验地址（GitHub Pages 三场景门户）**：https://cxin7370-ui.github.io/hemucun-project/
 - **禾木村独立页**：https://cxin7370-ui.github.io/hemucun-project/hemu.html
-- **离线单文件预览**：[`dist/hemu_village_3d.html`](dist/hemu_village_3d.html)（零外部依赖，下载后可直接用浏览器打开）
+- **吉克普林 3D 滑雪小游戏独立页**：https://cxin7370-ui.github.io/hemucun-project/ski.html
+- **离线单文件预览**：[`dist/hemu_village_3d.html`](dist/hemu_village_3d.html) / [`dist/hemu_ski_game.html`](dist/hemu_ski_game.html)（零外部依赖，下载后可直接用浏览器打开）
 - **地图合规说明**：**示意图，非标准地图**。地形高程源自 Copernicus DEM GLO-30 (30m)，河道、道路与建筑参考源自 © OpenStreetMap contributors，建筑体量按可漫游尺度适度放大示意。
 
 ## 核心特性

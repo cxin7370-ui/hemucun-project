@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>吉克普林 · 阿勒泰 3D 滑雪漫游</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23467483'/%3E%3Ctext x='14' y='44' font-size='34'%3E%E2%9B%B7%EF%B8%8F%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/ski/ski.css" />
+  </head>
+  <body>
+    <div id="ski-canvas-host"></div>
+    <div id="split-divider" class="split-divider hidden"></div>
+
+    <!-- Top-Left Brand + Language Switcher -->
+    <header class="ski-top-left">
+      <div class="glass-pill brand-pill">
+        <span class="brand-icon">⛷️</span>
+        <div>
+          <h1 id="ui-brand-title" class="brand-title">吉克普林 · 滑雪漫游</h1>
+          <div id="ui-brand-sub" class="brand-sub">阿勒泰人类滑雪起源地 3D 小游戏</div>
+        </div>
+      </div>
+      <div class="glass-pill lang-group" role="group" aria-label="Language">
+        <button class="lang-btn active" data-lang="zh" type="button">中</button>
+        <button class="lang-btn" data-lang="en" type="button">EN</button>
+        <button class="lang-btn" data-lang="ru" type="button">RU</button>
+      </div>
+    </header>
+
+    <!-- Top-Right Audio & Pause -->
+    <aside class="ski-top-right">
+      <button id="btn-sound" class="glass-btn" type="button">🔊 音效开</button>
+      <button id="btn-pause" class="glass-btn hidden" type="button">⏸</button>
+    </aside>
+
+    <!-- In-Game Top-Center Telemetry HUD -->
+    <section id="race-hud" class="race-hud hidden" aria-live="polite">
+      <div class="hud-chip">
+        <span id="hud-lbl-speed" class="hud-lbl">时速</span>
+        <strong id="hud-val-speed" class="hud-val">0 km/h</strong>
+      </div>
+      <div class="hud-chip" id="hud-chip-rank">
+        <span id="hud-lbl-rank" class="hud-lbl">排名</span>
+        <strong id="hud-val-rank" class="hud-val accent">1 / 4</strong>
+      </div>
+      <div class="hud-chip" id="hud-chip-hearts">
+        <span class="hud-lbl">HP</span>
+        <strong id="hud-val-hearts" class="hud-val">❤️❤️❤️</strong>
+      </div>
+      <div class="hud-chip">
+        <span id="hud-lbl-score" class="hud-lbl">积分</span>
+        <strong id="hud-val-score" class="hud-val">0</strong>
+      </div>
+      <div class="hud-chip">
+        <span id="hud-lbl-dist" class="hud-lbl">滑行</span>
+        <strong id="hud-val-dist" class="hud-val">0 m</strong>
+      </div>
+      <div id="hud-combo-pill" class="combo-pill hidden">x2</div>
+    </section>
+
+    <!-- Race Progress Track Bar (for race/solo/2p modes) -->
+    <div id="progress-wrap" class="progress-wrap hidden">
+      <div class="progress-track">
+        <div id="progress-fill" class="progress-fill"></div>
+        <div id="progress-markers" class="progress-markers"></div>
+      </div>
+      <span class="progress-flag">🏔️ 禾木村</span>
+    </div>
+
+    <!-- 2P Split Labels -->
+    <div id="p1-badge" class="split-badge left hidden">P1 (WASD) · 0m</div>
+    <div id="p2-badge" class="split-badge right hidden">P2 (Arrows) · 0m</div>
+
+    <!-- Countdown / Event Banner -->
+    <div id="countdown-banner" class="countdown-banner hidden">3</div>
+    <div id="ski-toast" class="ski-toast hidden"></div>
+
+    <!-- Start / Lobby Overlay (Live 3D Stage Behind) -->
+    <main id="lobby-overlay" class="lobby-overlay">
+      <div class="lobby-card">
+        <div class="lobby-section">
+          <div id="ui-mode-label" class="section-label">选择玩法</div>
+          <div class="mode-grid" id="mode-grid">
+            <button class="mode-card active" data-mode="endless" type="button">
+              <div class="mode-card-top">
+                <span class="mode-name" data-mode-name="endless">无尽障碍跑酷</span>
+                <span class="mode-tag" data-mode-tag="endless">手机推荐</span>
+              </div>
+              <p class="mode-desc" data-mode-desc="endless"></p>
+            </button>
+            <button class="mode-card" data-mode="race_ai" type="button">
+              <div class="mode-card-top">
+                <span class="mode-name" data-mode-name="race_ai">竞速 vs 人机</span>
+                <span class="mode-tag" data-mode-tag="race_ai">4人同场</span>
+              </div>
+              <p class="mode-desc" data-mode-desc="race_ai"></p>
+            </button>
+            <button class="mode-card" data-mode="versus_2p" type="button">
+              <div class="mode-card-top">
+                <span class="mode-name" data-mode-name="versus_2p">双人同屏 PK</span>
+                <span class="mode-tag" data-mode-tag="versus_2p">分屏对战</span>
+              </div>
+              <p class="mode-desc" data-mode-desc="versus_2p"></p>
+            </button>
+            <button class="mode-card" data-mode="solo_time" type="button">
+              <div class="mode-card-top">
+                <span class="mode-name" data-mode-name="solo_time">单人计时 Solo</span>
+                <span class="mode-tag" data-mode-tag="solo_time">极限速降</span>
+              </div>
+              <p class="mode-desc" data-mode-desc="solo_time"></p>
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby-row">
+          <div class="lobby-section flex-1">
+            <div id="ui-costume-label" class="section-label">民族与雪场服装</div>
+            <div class="chip-grid" id="costume-grid">
+              <button class="pick-chip active" data-costume="tuva" type="button">
+                <span class="swatch" style="background:#7a4e30"></span>
+                <span class="pick-text" data-costume-name="tuva">图瓦冬袍</span>
+              </button>
+              <button class="pick-chip" data-costume="kazakh" type="button">
+                <span class="swatch" style="background:#c42b33"></span>
+                <span class="pick-text" data-costume-name="kazakh">阿勒泰红金</span>
+              </button>
+              <button class="pick-chip" data-costume="jike" type="button">
+                <span class="swatch" style="background:#ee6a24"></span>
+                <span class="pick-text" data-costume-name="jike">吉克普林橙</span>
+              </button>
+              <button class="pick-chip" data-costume="aurora" type="button">
+                <span class="swatch" style="background:#2d8bb5"></span>
+                <span class="pick-text" data-costume-name="aurora">喀纳斯冰蓝</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="lobby-section flex-1">
+            <div id="ui-board-label" class="section-label">滑雪装备</div>
+            <div class="chip-grid cols-3" id="board-grid">
+              <button class="pick-chip active" data-board="snowboard" type="button">
+                <span class="pick-text" data-board-name="snowboard">单板</span>
+              </button>
+              <button class="pick-chip" data-board="ski" type="button">
+                <span class="pick-text" data-board-name="ski">双板</span>
+              </button>
+              <button class="pick-chip" data-board="fur_ski" type="button">
+                <span class="pick-text" data-board-name="fur_ski">古老毛皮板</span>
+              </button>
+            </div>
+            <div id="ui-board-perk" class="perk-hint"></div>
+          </div>
+        </div>
+
+        <div class="lobby-footer">
+          <div id="ui-best-hint" class="best-hint"></div>
+          <button id="btn-start" class="start-btn" type="button">▶ 开始滑行</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Pause Modal -->
+    <div id="pause-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2 id="ui-pause-title" class="modal-title">已暂停</h2>
+        <div class="modal-actions">
+          <button id="btn-resume" class="start-btn" type="button">继续滑行</button>
+          <button id="btn-pause-menu" class="secondary-btn" type="button">返回菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results Modal -->
+    <div id="result-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div id="res-honor-tag" class="honor-tag">阿勒泰粉雪传说</div>
+        <h2 id="res-title" class="modal-title">冲线抵达禾木村！</h2>
+        <div id="res-new-best" class="new-best hidden">✨ 新纪录！</div>
+        <div class="res-stats">
+          <div class="stat-box">
+            <span id="res-lbl-1" class="stat-lbl">最终积分</span>
+            <strong id="res-val-1" class="stat-val">0</strong>
+          </div>
+          <div class="stat-box">
+            <span id="res-lbl-2" class="stat-lbl">完赛用时</span>
+            <strong id="res-val-2" class="stat-val">0.0s</strong>
+          </div>
+          <div class="stat-box">
+            <span id="res-lbl-3" class="stat-lbl">滑行距离</span>
+            <strong id="res-val-3" class="stat-val">0 m</strong>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-replay" class="start-btn" type="button">再来一局</button>
+          <button id="btn-postcard" class="secondary-btn" type="button">📷 保存成绩明信片</button>
+          <button id="btn-result-menu" class="secondary-btn" type="button">返回菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls Hint (Desktop) + Touch Controls (Mobile / Touch) -->
+    <div id="controls-bar" class="controls-bar hidden"></div>
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-pad">
+        <button id="btn-touch-left" class="touch-btn" type="button" aria-label="Left">◀</button>
+        <button id="btn-touch-right" class="touch-btn" type="button" aria-label="Right">▶</button>
+      </div>
+      <div class="touch-pad">
+        <button id="btn-touch-duck" class="touch-btn action" type="button">⬇ <span id="lbl-touch-duck">俯冲</span></button>
+        <button id="btn-touch-jump" class="touch-btn action primary" type="button">⬆ <span id="lbl-touch-jump">跳跃</span></button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/ski/ski_main.ts"></script>
+  </body>
+</html>

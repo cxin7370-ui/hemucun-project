@@ -4,3 +4,4 @@ node_modules/
 .vite/
 
 scripts/geo_cache/
+dist-ski
